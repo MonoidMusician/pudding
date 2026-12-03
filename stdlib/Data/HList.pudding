@@ -3,43 +3,81 @@
 '' λΠΣ§·×
 
 @(export_members)
-@data HList : List Type -> Type
-| hempty : HList empty
-| hcons @{T, TS} : T -> HList TS -> HList (cons T TS)
+@data HList @{I : Type} (F : I -> Type) : List I -> Type
+| hempty .@{I} @{F} : HList F empty
+| hcons @{T, TS} : F T -> HList F TS -> HList F (cons T TS)
 
 ''| Return the head and tail for an `HList` known to be an `hcons` from its type.
-unhcons @{T, TS} : HList (cons T TS) -> T × HList TS
-unhcons (hcons hd tl) = (hd, tl)
-unhcons @{T, TS} =
+unhcons .@{I, F} @{T, TS} : HList F (cons T TS) -> F T × HList F TS
+unhcons (hcons hd tl) := (hd, tl)
+unhcons .@{I, F} @{T, TS} :=
     '' Define the motive to be trivial for the `empty` case...
     let: motive := List'rec {
         empty := Unit,
-        cons  := λ T TS. T × HList TS,
+        cons  := λ T TS. F T × HList TS,
     };
     '' ... since we know it returns the `cons` case
     HList'case @{motive} {
         hempty := unit,
         hcons  := λ hd tl. (hd, tl),
-    } : HList (cons T TS) -> T × HList TS.
+    } : HList F (cons T TS) -> F T × HList F TS.
+
+unhempty .@{I} @{F} l : (l : HList F empty) = hempty
+
+''| Turn an `HList` on a constant family into an ordinary `List`.
+unhlist .@{I : Type, TS : List I} @{O : Type} : HList (λ _. O) TS -> List O
+unhlist (hcons hd tl) := cons hd (unhlist tl)
+unhlist hempty := empty
+
+''| Transform an `HList` from one type family to another, using something
+''| like a natural transformation `F ~> G`.
+hmap .@{I : Type} @{F & G : I -> Type, TS : List I} :
+    (Π (i : I). F i -> G i) ->
+    HList F TS -> HList G TS
+hmap f (hcons hd tl) := hcons (f _ hd) (hmap f tl)
+hmap _ hempty := hempty
 
 
 ''| Use an `HList` of functions and an `HList` of inputs to create an `HList` of outputs.
-happly @{IO : List (Type × Type)} : HList (IO <#> λ (i, o). i -> o) -> HList (fst <$> IO) -> HList (snd <$> IO)
-happly @{IO := empty} hempty hempty = hempty
-happly @{IO := cons (I, O) IO} (hcons (f : I -> O) fs) (hcons (i : I) is) = hcons (f i : O) (happly @{IO} fs is)
+@(op $&.)
+happly .@{I : Type}
+    @{
+        F & G : I -> Type,
+        TS : List I
+    } :
+    HList (λ i. F i -> G i) TS ->
+    HList F TS -> HList G TS
+happly @{TS := empty} hempty hempty := hempty
+happly @{TS := cons T TS}
+  (hcons (f : F T -> G T) fs)
+  (hcons (i : F T) is) :=
+    hcons (f i : G T) (happly @{TS} fs is)
 
 ''| Helper type for `happly`.
-HAPPLY (IOS : List (Type × Type)) = HList (IO <#> λ (i, o). i -> o) -> HList (fst <$> IO) -> HList (snd <$> IO)
+HAPPLY .@{I : Type} (F & G : I -> Type) (TS : List I) :=
+    HList (λ i. F i -> G i) TS ->
+    HList F TS -> HList G TS
 ''| Define `happly` by cases on the list index, and `unhcons` each `HList`.
-happly @{IOS : List (Type × Type)} : HAPPLY IOS
-happly @{IOS} = List'elim @{motive := HAPPLY} {
-    empty : HAPPLY empty
+happly .@{I : Type} @{F & G : I -> Type, TS : List I} : HAPPLY (F&G) IOS
+happly @{TS} := List'elim @{motive := HAPPLY (F&G)} {
+    empty : HAPPLY (F&G) empty
     empty _ _ := hempty,
 
-    cons : Π (IO := (I, O)) IOS. HAPPLY IOS -> HAPPLY (cons IO IOS)
-    cons IO IOS inner fs is :=
+    cons : Π T TS. HAPPLY (F&G) TS -> HAPPLY (F&G) (cons T TS)
+    cons T TS inner fs is :=
         let:
-            (f : I -> O, fs) := unhcons fs;
-            (i : I, is) := unhcons is;
-        hcons (f i : O) (inner fs is),
-} IOS.
+            (f : F T -> G T, fs) := unhcons fs;
+            (i : F T, is) := unhcons is;
+            o := f i : G T
+        hcons o (inner fs is),
+} TS.
+
+
+@instance _ .@{I : Type} @{F : I -> Type, TS : List I} : IndexableWith (HList F TS) (Fin (size TS))
+    Output (idx : Fin _) := F TS@[idx]
+
+    (:@[:]) : Π (_ : HList F TS) (idx : Fin (size TS)). Output idx
+    | hempty, ??
+    | hcons v vs, zero := v
+    | hcons v vs, succ idx := vs@[idx]
+    .

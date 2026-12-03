@@ -1,0 +1,104 @@
+'' λΠΣ§·×
+
+''| A container / polynomial functor, characterized by a type of shapes
+''| and a type of positions at each shape.
+@data Container : Type
+@(op ⌂)
+| mk (Shape : Type) (Position : Shape -> Type).
+
+@(op '->)
+Morphism (F & G : Container) : Type
+Morphism (S0 ⌂ P0) (S1 ⌂ P1) :=
+  Π (s0 : S0). Σ (s1 : S1). Π (p1 : P1 s1). P0 s0.
+
+@(sesquiary) '' both postfix and infix
+(↑) : Container -> (Type -> Type)
+(↑) (S ⌂ P) := λ T.
+  Σ (s : S). P s -> T.
+
+@(sesquiary) '' both postfix and infix
+(↗) @{F & G : Container} : (F '-> G) -> Π @{T : Type}. F ↑ T -> G ↑ T
+morph ↗ (s0, f) :=
+  let: (s1, g) := morph s0
+  :in: (s1, f << g).
+
+
+
+''| A representable functor.
+FixedShape : Type -> Container
+FixedShape T := Unit ⌂ λ _. T.
+
+''| The container that never has any inhabitants (no shapes).
+Never := Void ⌂ absurd.
+
+''| The container that has one shape with no positions.
+Empty := FixedShape Void.
+
+''| The identity container, one shape with one position.
+Id := FixedShape Unit.
+
+''| The constant container, which has shapes `T` and no positions.
+Const T := T ⌂ λ _. Void.
+
+Maybe := Bool ⌂ Bool'case { ff := Void, tt := Unit }.
+
+List := Nat ⌂ Fin.
+Table := (Nat × Nat) ⌂ λ (rows, cols). Fin rows × Fin cols.
+
+@(op +) Coproduct (S0 ⌂ P0) (S1 ⌂ P1) := Either S0 S1 ⌂ either P0 P1.
+@(op ×) Product   (S0 ⌂ P0) (S1 ⌂ P1) := Tuple  S0 S1 ⌂ λ (tuple s0 s1). Either (P0 s0) (P1 s1).
+@(op ∗) Day       (S0 ⌂ P0) (S1 ⌂ P1) := Tuple  S0 S1 ⌂ λ (tuple s0 s1). Tuple  (P0 s0) (P1 s1).
+@(op ∘) Compose   (S0 ⌂ P0)  C1       := 'Σ (s0 : S0). 'Π (p0 : P0 s0). C1.
+
+
+@(quantifier 'Σ)
+Coproducts : Π (J : Type). (J -> Container) -> Container
+Coproducts J C :=
+  (Σ (j : J). (C j).Shape)
+  ⌂ λ (j, s). (C j).Position s
+
+@(quantifier 'Π)
+Products : Π (J : Type). (J -> Container) -> Container
+Products J C := mk
+  (Π (j : J). (C j).Shape)
+  ⌂ λ f. Σ (j : J). (C j).Position (f j)
+
+Exp : Type -> Container -> Container
+Exp J C := Products J λ _. C
+
+@(op ^)
+Pow C J = Exp J C
+
+@(quantifier '⊛)
+Days : Π (J : Type). (J -> Container) -> Container
+Days J C := mk
+  (Π (j : J). (C j).Shape)
+  ⌂ λ f. Π (j : J). (C j).Position (f j)
+
+@(quantifier '⨀)
+Composes : Π (S0 ⌂ P0 : Container). ((Σ (s0 : S0). P0 s0) -> Container) -> Container
+Composes (S0 ⌂ P0) C1 := 'Σ (s0 : S0). 'Π (p0 : P0 s0). C1 (s0, p0)
+
+@(op ∗=>)
+DayHom (C0 := S0 ⌂ P0) (C1 := S1 ⌂ P1) :=
+  (C0 '-> C1) ⌂ λ f.
+    Σ (s0 : S0).
+      let: (s1, _) := f s0
+      :in: P1 s1
+
+@(op ×=>)
+ProdHom (S0 ⌂ P0) C1 :=
+  'Σ (s0 : S0). C1 ∘
+    Coproduct
+      (Const $ P0 s0)
+      Id
+
+''| The universal derivative: the right thing up to isomorphism, but usually
+''| not the form you want to work with.
+UDeriv : Container -> Container
+UDeriv (S ⌂ P) :=
+  'Σ (s : S).
+    P s ⌂ λ p0.
+      Σ p. p != p0
+
+'' TODO: W-types, free monad, cofree comonad, ...

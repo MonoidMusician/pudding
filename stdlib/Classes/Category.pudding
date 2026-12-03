@@ -10,22 +10,32 @@
         @(infixr)
         (<<) := flip (>>)
 
-        @(assoc) >>_>> @{w&x&y&z} @{f : C y z, g : C x y, h : C w x} : f >> (g >> h) === (f >> g) >> h
+        @(assoc) >>_>> .@{w&x&y&z} @{f : C y z, g : C x y, h : C w x} : f >> (g >> h) === (f >> g) >> h
 
-        @(assoc) <<_<< @{w&x&y&z} @{f : C y z, g : C x y, h : C w x} : (f << g) << h === f << (g << h) := >>_>>
+        @(assoc) <<_<< .@{w&x&y&z} @{f : C y z, g : C x y, h : C w x} : (f << g) << h === f << (g << h) := >>_>>
 
     @class Category
         _ : Semigroupoid
         id @{x : O} : C x x
 
-        @(simpl) id_>> @{x&y : O} @{f : C x y} : id >> f === f
-        @(simpl) >>_id @{x&y : O} @{f : C x y} : f >> id === f
+        at (x : O) := id @{x}
 
-        @(simpl) id_<< @{x&y : O} @{f : C x y} : id << f === f := >>_id
-        @(simpl) <<_id @{x&y : O} @{f : C x y} : f << id === f := id_>>
+        @(simpl) id_>> .@{x&y : O} @{f : C x y} : id >> f === f
+        @(simpl) >>_id .@{x&y : O} @{f : C x y} : f >> id === f
+
+        @(simpl) id_<< .@{x&y : O} @{f : C x y} : id << f === f := >>_id
+        @(simpl) <<_id .@{x&y : O} @{f : C x y} : f << id === f := id_>>
 
     @class Groupoid
         _ : Category
+
+        rev @{x&y : O} : C x y -> C y x
+
+        @(simpl) >>_rev .@{x&y : O} @{f : C x y} : f >> rev f === id
+        @(simpl) rev_>> .@{x&y : O} @{f : C x y} : rev f >> f === id
+
+        @(simpl) rev_<< .@{x&y : O} @{f : C x y} : rev f << f === id := >>_rev
+        @(simpl) <<_rev .@{x&y : O} @{f : C x y} : f << rev f === id := rev_>>
 
 
 @class Functor @{O1 & O2} (F : O1 -> O2)
@@ -34,3 +44,6 @@
     _ : Category C1
     _ : Category C2
     map @{i & o : O1} : C1 i o -> C2 (F i) (F o)
+
+    @(simpl) map_id @{x : O} : map (id @{o}) === id @{F o}
+    @(simpl) map_map .@{x&y&z : O} @{f : C x y, g : C y z} : map f >> map g === map (f >> g)

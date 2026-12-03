@@ -1,0 +1,42 @@
+'' λΠΣ§·×
+
+'' f $ g $. x $. y $ h z = f $ (((g $. x) $. y) $ h z) = f (g x y (h z))
+
+($) @{I : Type, O : I -> Type} : Π (f : Π (i : I). O i) (i : I). O i
+f $ i := f i
+
+($.) @{I : Type, O : I -> Type} : Π (f : Π (i : I). O i) (i : I). O i
+f $ i := f i
+
+'' r .# q .# p .# g # f = f (g p q r)
+
+(#) @{I : Type, O : I -> Type} : Π (i : I) (f : Π (i : I). O i). O i
+i # f := f i
+
+(.#) @{I : Type, O : I -> Type} : Π (i : I) (f : Π (i : I). O i). O i
+i .# f := f i
+
+(·-[·]->·) : Π (I : Type, F : Type -> Type, O : Type). Type
+I -[F]-> O := I -> F O
+
+functor maps: covariant, contravariant, invariant, profunctor, bifunctor
+  constant maps
+applicative
+  lift other operations
+  contravariant?
+  FRP ignore updates
+
+  unit <$ mx
+  mx #> unit
+
+ f <$> mx [$.] my [$.] mz
+mf <@>  x [$.] my
+
+  x <*> y <+> z
+
+Ado:
+  x := mx
+  y := my
+  z := mz
+:for:
+  f $. x $. y $. z

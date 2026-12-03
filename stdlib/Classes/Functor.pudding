@@ -5,8 +5,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
 ''| Index into a datatype. Interprets `T` as a dependent function.
 ''|
 ''| (This is not necessarily a functor.)
-@class Indexable (T : Type)
-    Index : Type
+@class IndexableWith (T : Type) (Index : Type)
     Output : Index -> Type
 
     @(op (:@[:]))
@@ -14,6 +13,27 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
 
     at_index : Π (idx : Index). T -> Output idx
     at_index idx container := index_into container idx
+
+''| Canonical index type.
+@class Indexable (T : Type)
+    Index : Type
+    @(instance)
+    _ : IndexableWith T Index
+
+''| Index into a datatype. Interprets `T` as a dependent function.
+''|
+''| (This is not necessarily a functor.)
+@class DexableWith (T : Type) (Dex : T -> Type)
+    Output @{t : T} : Dex T -> Type
+
+    @(op (:@[:]))
+    index_into : T -> Π (idx : Dex T). Output idx
+
+''| Canonical index type.
+@class Dexable (T : Type)
+    Dex : Type
+    @(instance)
+    _ : DexableWith T Dex
 
 ''| We can classify something of type `F : Type -> Type` by what interface it implements:
 ''|
@@ -55,14 +75,14 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
 
         phantom @{I&O : Type} : (F I -> F O)
 
-        _phantom_self @{IO : Type} @{vs : F IO} : phantom vs === vs
+        _phantom_self .@{IO : Type} @{vs : F IO} : phantom vs === vs
 
     ''| An invariant functor uses two functions (not necessarily an isomorphism) to map from input to output.
     @class Invariant
         invmap @{I&O : Type} : (I <-> O) -> (F I -> F O)
 
-        _invmap_identity @{X : Type} @{xs : F X} : invmap identity xs === xs
-        _invmap_invmap @{X&Y&Z : Type} @{xs : F X} @{f : Y <-> Z, g : X <-> Y} :
+        _invmap_identity .@{X : Type} @{xs : F X} : invmap identity xs === xs
+        _invmap_invmap .@{X&Y&Z : Type} @{f : Y <-> Z, g : X <-> Y} @{xs : F X} :
             invmap f (invmap g xs) === invmap (f << g) xs
 
     ''| These are useful shapes regardless of variance. Even more useful for profunctors!
@@ -110,8 +130,8 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
 
         @provides Invariant'invmap := λ (f, _). contramap f
 
-        _contramap_identity @{X : Type} @{xs : F X} : contramap identity xs === xs
-        _contramap_contramap @{X&Y&Z : Type} @{xs : F X} @{f : Y -> Z, g : X -> Y} :
+        _contramap_identity .@{X : Type} @{xs : F X} : contramap identity xs === xs
+        _contramap_contramap .@{X&Y&Z : Type} @{f : Y -> Z, g : X -> Y} @{xs : F X} :
             contramap f (contramap g xs) === contramap (f >> g) xs
 
     ''| The convariant functor class, for data and control flow.
@@ -135,12 +155,12 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         (<$) := λ o. map (λ i. o)
 
         @(haskell void)
-        ignore @{I&O : Type, _ : Subsingleton O} : F I -> F O
+        ignore @{I&O : Type, _ : Singleton O} : F I -> F O
         @(morally)
         ignore := map_const single
 
-        _map_identity @{X : Type} @{xs : F X} : map identity xs === xs
-        _map_map @{X&Y&Z : Type} @{xs : F X} @{f : Y -> Z, g : X -> Y} :
+        _map_identity .@{X : Type} @{xs : F X} : map identity xs === xs
+        _map_map .@{X&Y&Z : Type} @{f : Y -> Z, g : X -> Y} @{xs : F X} :
             map f (map g xs) === map (f << g) xs
 
     ''| It is useful to loosely associate an index with each position of a functor while iterating over it: e.g. the Nat index of a list, or a key in a map.
@@ -154,7 +174,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         @(prec = (<$>))
         (.<$>) : @{I&O : Type} : ({ i : Index, v : I } -> O) -> (F I -> F O)
 
-        _map_ixless @{I&O : Type} @{f : I -> O} @{vs : F I} :
+        _map_ixless .@{I&O : Type} @{f : I -> O} @{vs : F I} :
             map_ixed (λ { v }. f v) === map f xs
 
     (:Ixed:) @{{ Index } : FunctorIxed} (I : Type) :=
@@ -171,28 +191,28 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         pure @{O : Type} : O -> F O
 
         @(optional)
-        pure_ixed @{{ Index } : FunctorIxed} @{O : Type} : (Index -> O) -> F O
+        pure_ixed .@{{ Index } : FunctorIxed} @{O : Type} : (Index -> O) -> F O
 
-        _funit : funit === pure unit
+        _funit_pure : funit === pure unit
 
     @class Apply
         _ : Functor
         _ : Tupling
 
-        @(flip (·<*[·]>·))
+        @(flip (·<[·]>·))
         lift2 @{X&Y&O : Type} :
             (X -> Y -> O) ->
             (F X -> F Y -> F O)
 
-        _tupling_lift2 @{X&Y : Type} @{xs : F X, ys : F Y} : xs /|\ ys === lift2 tuple xs ys
+        _tupling_lift2 .@{X&Y : Type} @{xs : F X, ys : F Y} : xs /|\ ys === lift2 tuple xs ys
 
-        _lift2_lift2_L2R @{X&Y&I&Z&O : Type} @{f : I -> Z -> O, g : X -> Y -> I} @{xs : F X, ys : F Y, zs : F Z} :
+        _lift2_lift2_L2R .@{X&Y&I&Z&O : Type} @{f : I -> Z -> O, g : X -> Y -> I} @{xs : F X, ys : F Y, zs : F Z} :
             lift2 f (lift2 g xs ys) zs === lift2 (λ x (h, z). f (h x) z) xs (lift2 (λ y z. (λ x. g x y, z)) ys zs)
-        _lift2_lift2_R2L @{X&Y&I&Z&O : Type} @{f : X -> I -> O, g : Y -> Z -> I} @{xs : F X, ys : F Y, zs : F Z} :
+        _lift2_lift2_R2L .@{X&Y&I&Z&O : Type} @{f : X -> I -> O, g : Y -> Z -> I} @{xs : F X, ys : F Y, zs : F Z} :
             lift2 f xs (lift2 g ys zs) === lift2 (λ (x, h) z. f x (h z)) (lift2 (λ x y. (x, g y)) xs ys) zs
 
         @(optional)
-        lift2_ixed @{_ : FunctorIxed} @{X&Y&O : Type} :
+        lift2_ixed .@{_ : FunctorIxed} @{X&Y&O : Type} :
             (F :Ixed: X -> F :Ixed: Y -> O) ->
             (F X -> F Y -> F O)
 
@@ -203,9 +223,9 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         _ : Apply
         _ : Pointed
 
-        _pure_lift2 @{X&Y&O : Type} @{f : X -> Y -> O} @{x : X} @{ys : F Y} :
+        _pure_lift2 .@{X&Y&O : Type} @{f : X -> Y -> O} @{x : X} @{ys : F Y} :
             lift2 f (pure x) ys === map (f x) ys
-        _lift2_pure @{X&Y&O : Type} @{f : X -> Y -> O} @{xs : F X} @{y : Y} :
+        _lift2_pure .@{X&Y&O : Type} @{f : X -> Y -> O} @{xs : F X} @{y : Y} :
             lift2 f xs (pure y) === map (λ x. f x y) xs
 
     ''| This is a precursor to `Monad`.
@@ -215,11 +235,11 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         join @{O : Type} : F (F O) -> F O
 
         ''| Associativity of `join`.
-        _join_join @{O : Type} @{vs : F (F (F O))} :
+        _join_join .@{O : Type} @{vs : F (F (F O))} :
             join (map join vs) === join (join vs)
 
         ''| Naturality of `join`.
-        _map_join @{I&O : Type} @{f : I -> O} @{vs : F (F I)} :
+        _map_join .@{I&O : Type} @{f : I -> O} @{vs : F (F I)} :
             join (map (map f) vs) === map f (join vs)
 
         @(name bind)
@@ -243,14 +263,14 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         _ : MultiPhase
 
         ''| Both `join` coming from `Bind` and `phases2` coming from `MultiPhase` should compute the same.
-        _join_is_phases2 @{O} @{vs : F (F O)} :
+        _join_is_phases2 .@{O} @{vs : F (F O)} :
             join vs === phases2 vs
 
         ''| `Applicative` and `Monad` share an identity.
         ''| This is not true for every category, it originates in the strength of `Type`.
-        _join_pure @{O : Type} @{vs : F O} :
+        _join_pure .@{O : Type} @{vs : F O} :
             join (pure vs) === vs
-        _join_map_pure @{O : Type} @{vs : F O} :
+        _join_map_pure .@{O : Type} @{vs : F O} :
             join (map pure vs) === vs
 
     ''| An identity for `Zippable`, which may be an endless stream (or may be an adjoined identity).
@@ -265,7 +285,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         repeat @{O : Type} : Nat -> O -> F O
 
         @(optional)
-        repeat_ixed @{{ Index } : FunctorIxed} @{O : Type} : Nat -> (Index -> O) -> F O
+        repeat_ixed .@{{ Index } : FunctorIxed} @{O : Type} : Nat -> (Index -> O) -> F O
 
     ''| This is, in fact, a restatement of `Apply`, but with more of a structural intent.
     ''| Of course `List`-likes can implement both with different semantics.
@@ -276,22 +296,22 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
             (F X -> F Y -> F O)
 
         @(optional)
-        zip_with_ixed @{_ : FunctorIxed} @{X&Y&O : Type} :
+        zip_with_ixed .@{_ : FunctorIxed} @{X&Y&O : Type} :
             (F :Ixed: X -> F :Ixed: Y -> O) ->
             (F X -> F Y -> F O)
 
-        _zip_with_zip_with_L2R @{X&Y&I&Z&O : Type} @{f : I -> Z -> O, g : X -> Y -> I} @{xs : F X, ys : F Y, zs : F Z} :
+        _zip_with_zip_with_L2R .@{X&Y&I&Z&O : Type} @{f : I -> Z -> O, g : X -> Y -> I} @{xs : F X, ys : F Y, zs : F Z} :
             zip_with f (zip_with g xs ys) zs === zip_with (λ x (h, z). f (h x) z) xs (zip_with (λ y z. (λ x. g x y, z)) ys zs)
-        _zip_with_zip_with_R2L @{X&Y&I&Z&O : Type} @{f : X -> I -> O, g : Y -> Z -> I} @{xs : F X, ys : F Y, zs : F Z} :
+        _zip_with_zip_with_R2L .@{X&Y&I&Z&O : Type} @{f : X -> I -> O, g : Y -> Z -> I} @{xs : F X, ys : F Y, zs : F Z} :
             zip_with f xs (zip_with g ys zs) === zip_with (λ (x, h) z. f x (h z)) (zip_with (λ x y. (x, g y)) xs ys) zs
 
     @class EndlessZippable
         _ : Endless
         _ : Zippable
 
-        _endless_zip_with @{X&Y&O : Type} @{f : X -> Y -> O} @{x : X} @{ys : F Y} :
+        _endless_zip_with .@{X&Y&O : Type} @{f : X -> Y -> O} @{x : X} @{ys : F Y} :
             zip_with f (endless x) ys === map (f x) ys
-        _zip_with_endless @{X&Y&O : Type} @{f : X -> Y -> O} @{xs : F X} @{y : Y} :
+        _zip_with_endless .@{X&Y&O : Type} @{f : X -> Y -> O} @{xs : F X} @{y : Y} :
             zip_with f xs (endless y) === map (λ x. f x y) xs
 
     ''| ## Data |''
@@ -311,8 +331,8 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         fold_map @{I&O : Type, _ : Monoid O}.
             (I -> O) -> F I -> O
 
-        _fold_map_nil @{I : Type} @{vs : F I} :
-            fold_map nil xs === nil
+        _fold_map_nil .@{I : Type} @{vs : F I} @{O : Type, _ : Monoid O} :
+            fold_map (nil @{(I -> O)}) vs === nil @{(O)}
 
         fold @{O : Type, _ : Monoid O}. F O -> O
         fold := fold_map λ s. s
@@ -381,9 +401,9 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         lassoc @{T : Type} : (T -> T -> T) -> F T -> T
         lassoc := foldl1_from identity
 
-        _fold_1_map @{I&O : Type, _ : Monoid O} @{f : I -> O} @{vs : F I} :
+        _fold_1_map .@{I&O : Type, _ : Monoid O} @{f : I -> O} @{vs : F I} :
             fold1_map f vs === fold_map f vs
-        _enfold1_map @{I&O : Type, _ : Semigroup O} @{f : I -> O} @{vs : F O} :
+        _enfold1_map .@{I&O : Type, _ : Semigroup O} @{f : I -> O} @{vs : F O} :
             enfold_map f vs === just (fold1_map f vs)
 
     ''| `Traversable` allows reconstructing the structure after the applicative folding.
@@ -393,11 +413,11 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         traverse @{M, _ : sib'Applicative M} @{I&O : Type} : (I -> M O) -> (F I -> M (F O))
         sequence @{M, _ : sib'Applicative M} @{  O : Type} : F (M O) -> M (F O)
 
-        _traverse_pure @{M, _ : sib'Applicative M} @{O : Type} @{vs : F O} :
+        _traverse_pure @{M, _ : sib'Applicative M} .@{O : Type} @{vs : F O} :
             traverse pure vs === pure vs
 
-        _sequence_map @{M, _ : sib'Applicative M} @{I&O : Type} @{f : I -> M O} @{vs : F I} :
-            sequence (map f xs) === traverse f xs
+        _sequence_map @{M, _ : sib'Applicative M} .@{I&O : Type} @{f : I -> M O} @{vs : F I} :
+            sequence (map f vs) === traverse f vs
 
     @class Traversable1
         _ : Foldable1
@@ -405,13 +425,29 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         traverse1 @{M, _ : sib'Apply M} @{I&O : Type} : (I -> M O) -> (F I -> M (F O))
         sequence1 @{M, _ : sib'Apply M} @{  O : Type} : F (M O) -> M (F O)
 
-        _sequence1_map @{M, _ : sib'Apply M} @{I&O : Type} @{f : I -> M O} {vs : F I} :
-            sequence1 (map f xs) === traverse1 f xs
+        _sequence1_map @{M, _ : sib'Apply M} .@{I&O : Type} @{f : I -> M O} {vs : F I} :
+            sequence1 (map f vs) === traverse1 f vs
 
-        _traverse_1 @{M, _ : sib'Applicative M} @{I&O : Type} @{f : I -> M O, vs : F I} :
+        _traverse_1 @{M, _ : sib'Applicative M} .@{I&O : Type} @{f : I -> M O, vs : F I} :
             traverse f vs === traverse1 f vs
-        _sequence_1 @{M, _ : sib'Applicative M} @{  O : Type} @{vs : F (M O)} :
+        _sequence_1 @{M, _ : sib'Applicative M} .@{  O : Type} @{vs : F (M O)} :
             sequence vs === sequence1 vs
+
+    '' @class Permutable
+        '' permute
+
+    ''| A container whose elements can be sorted. For containers whose order
+    ''| cannot be observed, this can be the identity function.
+    @class Sortable
+        _ : Permutable
+
+        sort_by @{T : Type} : (T -> T -> Ordering) -> F T -> F T
+
+        sort @{T : Type, _ : Ord T} := sort_by (compare @{T})
+
+        sort_with @{T : Type, Aux : Type, _ : Ord Aux} : (T -> Aux) -> F T -> F T
+        @(morally)
+        sort_with f := sort_by (compare :on: f)
 
     ''| ## Double Data |''
     ''|
@@ -430,24 +466,23 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         @(optional)
         align_with_ixed @{_ : FunctorIxed} @{X&Y&O : Type} : (These (F :Ixed: X) (F :Ixed: Y) -> O) -> F X -> F Y -> F O
 
-        _align_self @{I&X&Y&O : Type} @{f : These X Y -> O, g : I -> X, h : I -> Y} @{vs : F I} :
+        _align_self .@{I&X&Y&O : Type} @{f : These X Y -> O, g : I -> X, h : I -> Y} @{vs : F I} :
             align_with f (map g vs) (map h vs) === map (λ v. f (both (g v) (h v))) vs
-
-        '' will_align_with @{X&Y&O : Type} @{f : These X Y -> O} @{xs : F X, ys : F Y} :
-            '' may_align_with f xs ys === just (align_with f xs ys)
 
     ''| This positions `empty` as an identity for `align`.
     @class Alignable
         _ : Empty
 
-        _empty_align @{X&Y&O : Type} @{f : These X Y -> O} @{ys : F Y} :
+        _empty_align .@{X&Y&O : Type} @{f : These X Y -> O} @{ys : F Y} :
             align_with f empty ys === map (f << that) ys
-        _align_empty @{X&Y&O : Type} @{f : These X Y -> O} @{xs : F X} :
+        _align_empty .@{X&Y&O : Type} @{f : These X Y -> O} @{xs : F X} :
             align_with f xs empty === map (f << this) xs
 
 
     ''| `MayAlign` also makes a choice about what shapes are compatible, so that it can align coproducts.
     ''| Enables `(MayAlign f, MayAlign g) => MayAlign (Coproduct f g)`.
+    ''| This is not as constrained as `Unify`, not as loose as `Align`; it has
+    ''| more implementation choices.
     @class MayAlign
         _ : Functor
 
@@ -456,7 +491,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         @(optional)
         may_align_with_ixed @{_ : FunctorIxed} @{X&Y&O : Type} : (F :Ixed: (These X Y) -> O) -> F X -> F Y -> Maybe (F O)
 
-        _may_align_self @{I&X&Y&O : Type} @{f : These X Y -> O, g : I -> X, h : I -> Y} @{vs : F I} :
+        _may_align_self .@{I&X&Y&O : Type} @{f : These X Y -> O, g : I -> X, h : I -> Y} @{vs : F I} :
             may_align_with f (map g vs) (map h vs) === just (map (λ v. f (both (g v) (h v))) hs)
 
     ''| `Unify` does not have to make decisions about alignment of indices between different shapes, because it does not unify different shapes.
@@ -468,7 +503,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         @(optional)
         unify_with_ixed @{_ : FunctorIxed} @{X&Y&O : Type} : (F :Ixed: (X × Y) -> O) -> F X -> F Y -> Maybe (F O)
 
-        _unify_self @{I&X&Y&O : Type} @{f : These X Y -> O, g : I -> X, h : I -> Y} @{vs : F I} :
+        _unify_self .@{I&X&Y&O : Type} @{f : These X Y -> O, g : I -> X, h : I -> Y} @{vs : F I} :
             unify f (map g vs) (map h vs) === just (map (λ v. f (g v) (h v)) vs)
 
     ''| ## Shrinking |''
@@ -492,9 +527,9 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
 
         filter_map @{I&O : Type} : (I -> Maybe O) -> F I -> F O
 
-        _filter_map_nothing @{I&O : Type} {vs : F I} :
+        _filter_map_nothing .@{I&O : Type} {vs : F I} :
             filter_map (λ _. nothing : Maybe O) vs === empty
-        _compact_via_filter_map @{O : Type} {vs : F O} :
+        _compact_via_filter_map .@{O : Type} {vs : F O} :
             compact vs === filter_map identity vs
 
         filter @{T : Type} : (T -> Boolean) -> F T -> F T
@@ -503,6 +538,8 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
             if: f t :then: just t :else: nothing
 
         sift_map @{I&L&R : Type} : (I -> { L : Maybe L, R : Maybe R }) -> F I -> { L : F L, R : F R }
+
+        hsift_map @{I : Type, TS : List Type} : (I -> HList Maybe TS) -> F I -> HList F TS
 
         partition_map @{I&L&R : Type} : (I -> Either L R) -> F I -> { L : F L, R : F R }
         @(morally)
@@ -551,7 +588,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         @(morally)
         parkinglot := crosswalk identity
 
-        _parkinglot_map @{M, _ : sib'Alignable M} @{I&O : Type} @{f : I -> M O} {vs : F I} :
+        _parkinglot_map @{M, _ : sib'Alignable M} .@{I&O : Type} @{f : I -> M O} {vs : F I} :
             parkinglot (map f xs) === crosswalk f xs
 
     ''| It works for nonempty structures too, which do not need access to `empty`{.haskell} or `pure`{.haskell} from `M`.
@@ -563,13 +600,13 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         @(morally)
         parkinglot1 := crosswalk1 identity
 
-        _parkinglot1_map @{M, _ : sib'Align M} @{I&O : Type} @{f : I -> M O} {vs : F I} :
+        _parkinglot1_map @{M, _ : sib'Align M} .@{I&O : Type} @{f : I -> M O} {vs : F I} :
             parkinglot1 (map f xs) === crosswalk1 f xs
 
-        _traverse_1 @{M, _ : sib'Alignable M} @{I&O : Type} @{f : I -> M O, vs : F I} :
-            traverse f vs === traverse1 f vs
-        _sequence_1 @{M, _ : sib'Alignable M} @{  O : Type} @{vs : F (M O)} :
-            sequence vs === sequence1 vs
+        _crosswalk_1 @{M, _ : sib'Alignable M} .@{I&O : Type} @{f : I -> M O, vs : F I} :
+            crosswalk f vs === crosswalk1 f vs
+        _parkinglot_1 @{M, _ : sib'Alignable M} .@{  O : Type} @{vs : F (M O)} :
+            parkinglot vs === parkinglot1 vs
 
     ''| ## Control Flow |''
 
@@ -656,7 +693,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         phases2 @{R} : F (F R) -> F R
 
         ''| Associativity for `phases2`.
-        _phases3 @{R} @{vs : F (F (F R))} :
+        _phases3 .@{R} @{vs : F (F (F R))} :
             phases2 (map phases2 vs) === phases2 (phases2 vs)
 
         ''| This is not necessarily the identity.
@@ -665,7 +702,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         next_phase := phases2 << pure
 
         ''| But the opposite should be.
-        _same_phase @{R} @{vs : F R} :
+        _same_phase .@{R} @{vs : F R} :
             phases2 (map pure vs) === vs
 
 
@@ -688,15 +725,15 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         @(morally)
         (<|>) := alt_map (λ o. o) (λ o. o)
 
-        _plexing_alt @{X&Y : Type} @{xs : F X, ys : F Y} : xs \|/ ys === alt_map left right xs ys
+        _plexing_alt .@{X&Y : Type} @{xs : F X, ys : F Y} : xs \|/ ys === alt_map left right xs ys
 
         @(simpl)
-        _alt_alt @{O : Type} @{xs : F O, ys : F O, zs : F O} :
+        _alt_alt .@{O : Type} @{xs : F O, ys : F O, zs : F O} :
             (xs <|> ys) <|> zs === xs <|> (ys <|> zs)
 
-        _alt_map_alt_map_L2R @{X&Y&I&Z&O : Type} @{f : I -> O, g : Z -> O, h : X -> I, k : Y -> I} @{xs : F X, ys : F Y, zs : F Z} :
+        _alt_map_alt_map_L2R .@{X&Y&I&Z&O : Type} @{f : I -> O, g : Z -> O, h : X -> I, k : Y -> I} @{xs : F X, ys : F Y, zs : F Z} :
             alt_map f g (alt_map h k xs ys) zs === alt_map (f << h) id xs (alt_map (f << k) g ys zs)
-        _alt_map_alt_map_R2L @{X&Y&I&Z&O : Type} @{f : X -> O, g : I -> O, h : Y -> I, k : Z -> I} @{xs : F X, ys : F Y, zs :
+        _alt_map_alt_map_R2L .@{X&Y&I&Z&O : Type} @{f : X -> O, g : I -> O, h : Y -> I, k : Z -> I} @{xs : F X, ys : F Y, zs : F Z} :
             alt_map f g xs (alt_map h k ys zs) === alt_map id (g << k) (alt_map f (g << h) xs ys) zs
 
 
@@ -706,12 +743,12 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         _ : Empty
         _ : FVoid
 
-        _empty_alt @{X&Y&O : Type} @{f : X -> O, g : Y -> O} @{ys : F Y} :
+        _empty_alt .@{X&Y&O : Type} @{f : X -> O, g : Y -> O} @{ys : F Y} :
             alt_map f g empty ys === map g ys
-        _alt_empty @{X&Y&O : Type} @{f : X -> O, g : Y -> O} @{xs : F X} :
+        _alt_empty .@{X&Y&O : Type} @{f : X -> O, g : Y -> O} @{xs : F X} :
             alt_map f g xs empty === map f xs
 
-        _map_empty @{I&O : Type} @{f : I -> O} : map f empty === empty
+        _map_empty .@{I&O : Type} @{f : I -> O} : map f empty === empty
         _fvoid_empty : fvoid === empty @{(Void)}
 
     '' Laws???
@@ -761,7 +798,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
 
             choose @{X&Y&O} : (O -> Either X Y) -> F X -> F Y -> F O
 
-            _choose_plexing @{X&Y} @{xs : F X, ys : F Y} : choose identity xs ys === plexing xs ys
+            _choose_plexing .@{X&Y} @{xs : F X, ys : F Y} : choose identity xs ys === plexing xs ys
 
         @class Decidable
             _ : Decide
@@ -776,7 +813,7 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
 
             divide @{X&Y&O} : (O -> Tuple X Y) -> F X -> F Y -> F O
 
-            _divide_tupling @{X&Y} @{xs : F X, ys : F Y} : divide identity xs ys === tupling xs ys
+            _divide_tupling .@{X&Y} @{xs : F X, ys : F Y} : divide identity xs ys === tupling xs ys
 
         @class Dividable
             _ : Divide

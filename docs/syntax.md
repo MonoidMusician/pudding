@@ -33,7 +33,7 @@
 - `.` is reserved
   - `expr.name` for record projection
   - maybe `.name` and `.1` for symbols and such. idk yet
-- explicit quantifiers: `Π`/`\Pi`, `Σ`/`\Sigma`, `λ`/`\`, with binders like `Π x y (f1 f2 : x -> y) (g : y -> z). f1 ⨾ g = f2 ⨾ g`
+- explicit quantifiers: `Π`/`\Pi`, `Σ`/`\Sigma`, `λ`/`\`, with binders like `Π x y (f1 & f2 : x -> y) (g : y -> z). f1 ⨾ g = f2 ⨾ g`
   - ascii Pi, Forall, Sigma, Exists, Lambda
   - always have prefixes, no implicit `(x : T) -> o`
   - but I still want parameterized definitions/modules/datatypes, so we need some affordances there

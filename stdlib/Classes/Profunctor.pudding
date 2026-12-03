@@ -26,6 +26,7 @@ Some of them are more tied together, forming a category or at least having inter
 
 @module ProfunctorLike (Lawful : Bool) (P : Type -> Type -> Type)
     @class Profunctor
+        @(op (:>$<:<$>:))
         @(op (:>$<$>:))
         dimap @{U&X&V&Y} : (V -> U) -> (X -> Y) -> P U X -> P V Y
 

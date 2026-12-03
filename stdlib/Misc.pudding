@@ -1,0 +1,47 @@
+'' cardinals and infinite size?
+@class Size (T : Type)
+    _ : SizeAs T Nat
+
+@class SizeAs (T : Type) (S : Type)
+    size : T -> S
+
+'' breadth, depth
+'' elems, length
+'' welldepth
+'' bitsize, bytesize, count, cardinality
+
+@class Finite (T : Type)
+    _ : DecidableEq T
+    count : Nat
+
+
+
+
+
+@(wrapsops)
+(:⌈:⌉:) @{I0&I1 & O0&O1 & R : Type} :
+  (I0 -> O0) -> (O0 -> O1 -> R) -> (I1 -> O1) ->
+  Tuple I0 I1 -> R
+f ⌈h⌉ g := λ (tuple x y). h (f x) (g y).
+'' f ⌈+⌉ g := λ (tuple x y). f x + g y
+
+(⊓) @{J & O0&O1 : Type} :
+  (J -> O0) -> (J -> O1) ->
+  J -> Tuple O0 O1
+(f ⊓ g) j := tuple (f j) (g j)
+
+@(wrapsops)
+(:⌊:⌋:) @{J & I0&I1 & R : Type} :
+  (I0 -> R) -> (J -> Either I0 I1) -> (I1 -> R) ->
+  J -> R
+f ⌊h⌋ g := λ i.
+  match: h i
+  | left  x := f x
+  | right y := g y.
+
+(⊔) @{I0&I1 & R : Type} :
+  (I0 -> R) -> (I1 -> R) ->
+  Either I0 I1 -> R
+(f ⊔ g)
+| left  x := f x
+| right y := g y

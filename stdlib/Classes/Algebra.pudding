@@ -98,6 +98,7 @@ ff := nil
     @class Magma
         ''| The default catenate operation.
         ''| Right associative for left-to-right laziness and efficient cons-list append (these are related).
+        @(alias ⋄)
         @(infixr)
         (<>) : T -> T -> T
 

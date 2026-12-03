@@ -38,3 +38,22 @@ reverse := λ l. List'elim {
     empty := λ acc. acc,
     cons := λ hd tl acc. tl (cons hd acc),
 } l empty.
+
+@instance Dexable (List T)
+    Dex := Fin << size
+    Output _ := T
+
+    (:@[:]) : Π (ts : List T) (idx : Fin (size ts)). T
+    | empty, ().
+    | cons t ts, zero := t
+    | cons t ts, succ idx := ts@[idx]
+
+
+@instance IndexableWith (List T) Nat
+    Output _ := Maybe T
+
+    (:@[:]) : Π (ts : List T) (idx : Nat). T
+    | empty    , _        := nothing
+    | cons t ts, zero     := just t
+    | cons t ts, succ idx := ts@[idx]
+

@@ -1,0 +1,73 @@
+'' λΠΣ§·×
+'' ⏿
+
+''| A profunctor optic, using typeclasses to compose nicely.
+''|
+''| Note: `I` and `O` should be definitionally injective. In practice, this
+''| means that either `vary := Type` (for polymorphic optics), or
+''| `vary := Unit` (for simple optics, which do not change type).
+''|
+''| Optics still compose nicely, but a `Lens` annotation will need `I` and `O`
+''| filled in.
+Optic P @{vary} I O := Π @{u&v : vary}. P (I u) (I v) -> P (O u) (O v)
+
+
+Optical := Π @{vary : Type} (I & O : vary -> Type). Type
+
+''| Create an optic from a profunctor class.
+OpticFrom (Cls : ((Type -> Type -> Type) -> Constraint)) : Optical
+| @{vary : Type} (I & O : vary -> Type) :=
+  Π @{P : Type -> Type -> Type} {_ : Cls P}. Optic P I O
+
+Iso : Optical := OpticFrom Profunctor
+Lens : Optical := OpticFrom Strong
+Prism : Optical := OpticFrom Choice
+AffineTraversal : Optical := OpticFrom StrongChoice
+Traversal : Optical := OpticFrom Wander
+Grate : Optical := OpticFrom Closed
+
+
+OpticOn @{H : Type} (Motif : H -> Type -> Type) : Optical
+| @{vary : Type} (I & O : vary -> Type) :=
+  Σ (Rem : H). Π @{v : vary}.
+    Motif Rem (I v) ≅ O v
+
+C_Iso   := OpticOn λ unit I. I
+C_Lens  := OpticOn λ Rem I. Rem //\\ I
+C_Prism := OpticOn λ Rem I. Rem \\// I
+C_Grate := OpticOn λ Rem I. Rem  ->  I
+C_AffineTraversal := OpticOn λ (RemP, RemL) I. RemP \\// RemL //\\ I
+
+get : Lens I O -> O v -> I v
+get (Rem, iso) outer :=
+  let:
+    (_rem, inner) := bwd iso outer
+  inner
+
+set : Lens I O -> I v -> O u -> O v
+set (Rem, iso) inner outer :=
+  let:
+    (rem, _) := bwd iso outer
+  fwd iso (rem, inner)
+
+modify : Lens I O -> (I u -> I v) -> O u -> O v
+modify (Rem, iso) f outer :=
+  let:
+    (rem, inner@_0) := bwd iso outer
+    inner@_1 := f inner@_0
+  fwd iso (rem, inner@_1)
+
+set_get : Π (L : Lens I O) @{u} (outer : O u).
+  set L (get L outer) = outer
+get_set : Π (L : Lens I O) @{u&v} (inner : I v) (outer : O u).
+  get L (set L inner outer) = inner
+
+(<<) : Lens M O -> Lens I M -> Lens I O
+
+Inner
+Midst
+Outer
+
+
+Simple : Optical -> Π (I & O : Type). Type
+Simple Thingy I O := Thingy @{vary := Unit} (λ _. I) (λ _. O)
