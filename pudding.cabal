@@ -145,6 +145,7 @@ library
         -- automatically compiled with Happy
         Pudding.Surface.Happy,
         Pudding.Surface.Surface,
+        Pudding.Surface.Operators,
         Pudding.Surface.Elaborator,
         Pudding.Surface.Delaborator,
         Pudding.Surface.Web,

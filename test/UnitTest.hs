@@ -10,6 +10,22 @@ import Data.Function ((&))
 import Data.Functor ((<&>))
 import Control.Monad.Reader.Class (MonadReader(local))
 
+import qualified Hedgehog as HG
+import qualified Hedgehog.Gen as Gen
+import qualified Hedgehog.Range as Range
+import Hedgehog (Gen, (===))
+import qualified Hedgehog.Internal.Config as HG.Config
+import qualified Hedgehog.Internal.Gen as HG.Gen
+import qualified Hedgehog.Internal.Region as HG.Region
+import qualified Hedgehog.Internal.Report as HG.Report
+import qualified Hedgehog.Internal.Runner as HG.Runner
+import qualified Hedgehog.Internal.Seed as HG.Seed
+import qualified Hedgehog.Internal.Tree as HG.Tree
+import Pudding.Surface.Operators (PrioOpts (PrioOpts), ConvPrio (ConvPrio))
+import Control.Monad.IO.Class (MonadIO(liftIO))
+import Control.Monad (join)
+import Data.Coerce (coerce)
+
 type Cont1R = Cont1T String ((->) (Stack String))
 
 into :: (Stack String -> Stack String) -> Cont1R ()
@@ -55,4 +71,65 @@ unitTests = TestSuite "UnitTests" do
         c <&> (, \r l -> fold l <> r)
       lift \items -> fold items <> "z"
     pure ()
+  let amt = 500
+  testCase "PrioOpts" do
+    let int = Gen.prune $ Gen.int (Range.linear 100 500)
+    let gen = withPrio (\p i -> 10000*(p+1) + i) <$> genPrioOpts int
+    let gengengen = genPrioOpts $ genPrioOpts gen
+    hedgeTest amt "join pure" do
+      v <- HG.forAll gen
+      join (pure v) === v
+    hedgeTest amt "join map pure" do
+      v <- HG.forAll gen
+      join (pure <$> v) === v
+    hedgeTest amt "apply pure" do
+      v <- HG.forAll gen
+      liftA2 const v (pure ()) === v
+    hedgeTest amt "pure apply" do
+      v <- HG.forAll gen
+      liftA2 (const id) (pure ()) v === v
+    hedgeTest amt "apply apply" do
+      v0 <- HG.forAll gen
+      v1 <- HG.forAll gen
+      v2 <- HG.forAll gen
+      liftA2 (,) v0 (liftA2 (,) v1 v2) === liftA2 (\(k, v) t -> (k, (v, t))) (liftA2 (,) v0 v1) v2
+    hedgeTest amt "join join" do
+      v <- HG.forAll gengengen
+      join (join <$> v) === join (join v)
+  testCase "ConvPrio" do
+    let int = Gen.prune $ Gen.int (Range.linear 100 500)
+    let gen = coerce @_ @(ConvPrio Int) . withPrio (\p i -> 10000*(p+1) + i) <$> genPrioOpts int
+    hedgeTest amt "apply pure" do
+      v <- HG.forAll gen
+      liftA2 const v (pure ()) === v
+    hedgeTest amt "pure apply" do
+      v <- HG.forAll gen
+      liftA2 (const id) (pure ()) v === v
+    hedgeTest amt "apply apply" do
+      v0 <- HG.forAll gen
+      v1 <- HG.forAll gen
+      v2 <- HG.forAll gen
+      liftA2 (,) v0 (liftA2 (,) v1 v2) === liftA2 (\(k, v) t -> (k, (v, t))) (liftA2 (,) v0 v1) v2
 
+
+genPrioOpts :: Gen t -> Gen (PrioOpts t)
+genPrioOpts = fmap PrioOpts . Gen.list (Range.linear 0 8) . Gen.nonEmpty (Range.linear 1 5)
+
+withPrio :: (Int -> x -> y) -> PrioOpts x -> PrioOpts y
+withPrio f (PrioOpts levels) = PrioOpts $ zipWith (fmap . f) [0..] levels
+
+hedgeTest :: HG.TestLimit -> String -> HG.PropertyT IO () -> Test r ()
+hedgeTest = hedgeTest' Nothing
+
+hedgeTest' :: Maybe HG.Seed -> HG.TestLimit -> String -> HG.PropertyT IO () -> Test r ()
+hedgeTest' seed num name f = testCase name do
+  expectProp seed $ HG.withTests num $ HG.property f
+
+expectProp :: Maybe HG.Seed -> HG.Property -> Test r ()
+expectProp mseed prop = do
+  color <- HG.Config.detectColor
+  seed <- HG.Config.resolveSeed mseed
+  ok <- liftIO . HG.Region.displayRegion $ \region ->
+    (== HG.Report.OK) . HG.Report.reportStatus <$>
+      HG.Runner.checkRegion region color Nothing 0 seed prop
+  expect ok "Property does not hold"
