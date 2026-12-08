@@ -38,3 +38,5 @@
 | that (r : R)
 | both (l : L) (r : R)
 
+Neighbors (T : Type) :=
+  { L : Maybe T, T : T, R : Maybe T }

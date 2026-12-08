@@ -31,6 +31,8 @@
 
         rev @{x&y : O} : C x y -> C y x
 
+        @(simpl) rev_id .@{x : O} : rev (id @{x}) === id
+
         @(simpl) >>_rev .@{x&y : O} @{f : C x y} : f >> rev f === id
         @(simpl) rev_>> .@{x&y : O} @{f : C x y} : rev f >> f === id
 
@@ -46,4 +48,5 @@
     map @{i & o : O1} : C1 i o -> C2 (F i) (F o)
 
     @(simpl) map_id @{x : O} : map (id @{o}) === id @{F o}
-    @(simpl) map_map .@{x&y&z : O} @{f : C x y, g : C y z} : map f >> map g === map (f >> g)
+    @(simpl) map_>> .@{x&y&z : O} @{f : C x y, g : C y z} : map f >> map g === map (f >> g)
+    @(simpl) map_<< .@{x&y&z : O} @{f : C y z, g : C x y} : map f << map g === map (f << g)

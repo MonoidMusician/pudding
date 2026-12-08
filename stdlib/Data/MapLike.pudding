@@ -1,0 +1,21 @@
+@class MapLike Map Key Val Eff
+    @fundep Map -> Key, Val
+
+    Mut := StateT Map Eff
+    Imm := ReaderT Map Eff
+
+    mint_empty : Eff Map
+    mint_singleton : Key -> Val -> Eff Map
+
+    size : Imm Nat
+    is_empty : Imm Bool
+    lookup : Key -> Imm (Maybe Val)
+
+    delete : Key -> Mut (Maybe Val)
+    insert : Key -> Val -> Mut (Maybe Val)
+    alterEff : Key -> (Maybe Val -> Eff { next : Maybe Val, info : Info }) ->
+        Mut { prev : Maybe Val, next : Maybe Val, info : Info }
+
+@class CanonMap Map Key Eff
+    @fundep Key -> Map
+    _ @{Val} : MapLike (Map Val) Key Val

@@ -102,3 +102,41 @@ UDeriv (S ⌂ P) :=
       Σ p. p != p0
 
 '' TODO: W-types, free monad, cofree comonad, ...
+
+'' TODO: multivariate, dissections
+
+@data MVContainer (vars : LabelSet) : Type
+@(op ⌂⌂)
+| mk (Shape : Type) (Position : Shape -> LabelOf vars -> Type).
+
+@(op '->)
+Morphism @{vars} (F & G : MVContainer vars) : Type
+Morphism (S0 ⌂⌂ P0) (S1 ⌂⌂ P1) :=
+  Π (s0 : S0). Σ (s1 : S1). Π (v : LabelOf vars). Π (p1 : P1 s1 v). P0 s0 v.
+
+@(sesquiary) '' both postfix and infix
+(↑↑) @{vars} : MVContainer vars -> ((vars -> Type) -> Type)
+(↑↑) (S ⌂⌂ P) := λ T.
+  Σ (s : S). Π (v : LabelOf vars). P s v -> T v.
+
+@(sesquiary) '' both postfix and infix
+(↗↗) @{vars} @{F & G : MVContainer vars} : (F '-> G) -> Π @{T : Type}. F ↑↑ T -> G ↑↑ T
+morph ↗↗ (s0, f) :=
+  let: (s1, g) := morph s0
+  :in: (s1, λ v. f v << g v).
+
+
+MUDeriv @{vars} : LabelOf vars -> MVContainer vars -> MVContainer vars
+MUDeriv x (S ⌂⌂ P) :=
+  'Σ (s : S).
+    P x s ⌂⌂ λ v p0.
+      Σ p. Π (prf : x = v). eq3 (refl @{(P)}) prf (refl @{(s)}) p != p0
+
+DissectX : MVContainer { .x, ...vars } -> MVContainer { .l, .r, ...vars }
+DissectX (S ⌂⌂ P) :=
+  'Σ (s : S).
+    P .x s ⌂⌂ {
+      .l := λ p0. Σ p. p < p0,
+      .r := λ p0. Σ p. p > p0,
+      ... λ v _ . P v s
+    }

@@ -419,6 +419,10 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         _sequence_map @{M, _ : sib'Applicative M} .@{I&O : Type} @{f : I -> M O} @{vs : F I} :
             sequence (map f vs) === traverse f vs
 
+        neighbors @{T : Type} : F T -> F (Neighbors T)
+        with_neighbors @{I&O : Type} :
+            (Neighbors I -> M O) -> F I -> M (F O)
+
     @class Traversable1
         _ : Foldable1
         _ : Traversable
@@ -433,8 +437,35 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         _sequence_1 @{M, _ : sib'Applicative M} .@{  O : Type} @{vs : F (M O)} :
             sequence vs === sequence1 vs
 
+    ''| Contract a container by consolidating pairs of adjacent elements (in a List- or Vector-like structure).
+    ''|
+    ''| Examples:
+    ''|
+    ''| - `{ F := NEArray, FF := Array }`
+    ''| - `{ F := Vector (1+n), FF := Vector n }`
+    ''| - `{ F := Array, FF := Array }`
+    @class Pairs (FF : Type -> Type)
+        @fundep F -> FF
+        _ : Traversable F
+        _ : Traversable FF
+
+        pairs_with @{I&O} : (I -> I -> O) -> F I -> FF O
+
+        pairs @{T} : F T -> FF (Pair T)
+        pairs := pairs_with Pair'mk
+
+        extendL @{T} : T -> FF T -> F T
+        extendR @{T} : FF T -> T -> F T
+
+        _unextendL .@{T} @{t : T, ts : FF T} :
+            pairs_with (λ l r. r) (extendL t ts) === ts
+        _unextendR .@{T} @{t : T, ts : FF T} :
+            pairs_with (λ l r. l) (extendR ts t) === ts
+
+
     '' @class Permutable
-        '' permute
+        '' permute : Iso (Fin n) (Fin n) -> F T -> F T
+        '' organize : (Fin n -> Fin n) -> F T -> F T
 
     ''| A container whose elements can be sorted. For containers whose order
     ''| cannot be observed, this can be the identity function.
@@ -448,6 +479,8 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         sort_with @{T : Type, Aux : Type, _ : Ord Aux} : (T -> Aux) -> F T -> F T
         @(morally)
         sort_with f := sort_by (compare :on: f)
+
+        '' could also return the permutation
 
     ''| ## Double Data |''
     ''|
@@ -562,13 +595,13 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
         _ : Filterable
         _ : Traversable
 
-        winnow @{M : Type -> Type, _ : Applicative M} @{I&L&R : Type}
+        winnow @{M : Type -> Type, _ : Applicative M} @{I&L&R : Type} :
             (I -> M { L : Maybe L, R : Maybe R }) ->
             (F I -> M { L : F L, R : F R })
-        wither @{M : Type -> Type, _ : Applicative M} @{I&O : Type}
+        wither @{M : Type -> Type, _ : Applicative M} @{I&O : Type} :
             (I -> M (Maybe O)) ->
             (F I -> M (F O))
-        wilt @{M : Type -> Type, _ : Applicative M} @{I&L&R : Type}
+        wilt @{M : Type -> Type, _ : Applicative M} @{I&L&R : Type} :
             (I -> M (Either L R)) ->
             (F I -> M { L : F L, R : F R })
         @(morally)
@@ -576,6 +609,10 @@ With @{T : Type} (Cls : T -> Type) := Σ (carrier : T). Cls carrier
             left l := { L := just l, R := nothing },
             right r := { L := nothing, R := just r },
         } <$> f i
+
+        hwinnow @{M : Type -> Type, _ : Applicative M} @{I : Type, TS : List Type} :
+            (I -> M (HList Maybe TS)) -> F I -> M (HList F TS)
+
 
     ''| Crosswalk is a funny new one.
     ''| It is similar to `Traversable`, but because it uses `align :: F X -> F Y -> F (These X Y)`, each element may or may not show up in the output at each alignment.

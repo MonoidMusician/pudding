@@ -37,6 +37,9 @@ C_Lens  := OpticOn λ Rem I. Rem //\\ I
 C_Prism := OpticOn λ Rem I. Rem \\// I
 C_Grate := OpticOn λ Rem I. Rem  ->  I
 C_AffineTraversal := OpticOn λ (RemP, RemL) I. RemP \\// RemL //\\ I
+C_Traversal := OpticOn λ (Shape : Type, len : Shape -> Nat) I.
+  '' every shape has positions that are finite *and* ordered
+  Σ (s : Shape). Π (idx : Fin (len s)). I
 
 get : Lens I O -> O v -> I v
 get (Rem, iso) outer :=
