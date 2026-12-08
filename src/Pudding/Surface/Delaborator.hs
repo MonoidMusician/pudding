@@ -25,7 +25,7 @@ import Data.Map qualified as M
 import Data.Text (Text)
 import GHC.Generics (Generic, Generically(..))
 import Pudding.Types.Name (CanonicalName(..), Name (..))
-import Pudding.Types.Base (Plicit (Explicit, Implicit), type (@::), Fresh (Fresh))
+import Pudding.Types.Base (Plicit(..), type (@::), Fresh(..), Assoc(..))
 import Pudding.Types.Metadata (Meta(..))
 import Pudding.Types.Stack (VariableDB(..), Stack, Level(..), Index(Index), StackLike(size, (@@)), pattern Nil, pattern (:>))
 import Control.Monad.State.Strict (State, gets, modify', MonadState (state), runState)
@@ -317,8 +317,6 @@ data Prec
   | PrecApp
   | PrecMax
   deriving (Eq, Ord, Enum, Generic, Show)
-
-data Assoc = AssocL | AssocN | AssocR
 
 assocOf :: Prec -> Assoc
 assocOf = \case

@@ -26,3 +26,9 @@ nextFresh (Fresh i) = Fresh (i + 1)
 -- surface syntax usage: f 42 = f .@{T := Nat} 42
 data Plicit = Explicit | Implicit -- | Taciturn
   deriving (Eq, Ord, Show, Generic, NFData, AE.ToJSON, AE.FromJSON)
+
+data Assoc = AssocL | AssocN | AssocR
+  deriving (Eq, Ord, Show, Generic, NFData, AE.ToJSON, AE.FromJSON)
+
+data Fixity = Prefix | Infix | Postfix
+  deriving (Eq, Ord, Show, Generic, NFData, AE.ToJSON, AE.FromJSON)

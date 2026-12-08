@@ -41,6 +41,7 @@ data ProverS = ProverS
   , nextUV :: {-# UNPACK #-} !Fresh
   -- | Override the globals in the context
   , proofGlobals :: !(Maybe Globals)
+  , uvGeneration :: !Int
   -- | The state of each unification variable
   , uvState :: !(IntMap UnivarState)
   -- | indexed by univar ID?
@@ -58,7 +59,7 @@ solveFully :: Fresh -> Eval -> Prover AfterSolve
 solveFully (Fresh !i) !val = do
   st <- Prover get
   headEqns <- case IntMap.lookup i $ uvState st of
-    Nothing -> error "Unknown univar"
+    Nothing -> error $ "Unknown univar " <> show (Fresh i)
     Just current -> do
       let
         updated = current
@@ -71,7 +72,9 @@ solveFully (Fresh !i) !val = do
           , uvStatus = UVProgressed
           }
       Prover $ put $! st
-        { uvState = IntMap.insert i updated $ uvState st }
+        { uvState = IntMap.insert i updated $ uvState st
+        , uvGeneration = uvGeneration st + 1
+        }
       pure $ uvHeadEqns current
   let
     -- Global equations that constrain this variable.
@@ -162,6 +165,7 @@ runProverMonad cfg (Prover act) = do
       { freshest = Fresh 0
       , nextUV = Fresh 0
       , proofGlobals = Nothing
+      , uvGeneration = 0
       , uvState = IntMap.empty
       , uvDeferred = IntMap.empty
       , uvConstraints = IntMap.empty
@@ -178,12 +182,6 @@ instance Constraining Prover where
   constraintsFrom (Prover act) = (\(a, w) -> (w, a)) <$> Prover (listen act)
   constrainULevel rel = constrain $ mempty { levels = Fused.constraint rel }
 
-
-modifyUnivar :: Fresh -> (Maybe UnivarState -> Prover (UnivarState, b)) -> Prover b
-modifyUnivar (Fresh which) act = do
-  (upd, ret) <- act =<< Prover do gets (IntMap.lookup which . uvState)
-  Prover do
-    ret <$ modify' \s -> s { uvState = IntMap.insert which upd (uvState s) }
 
 instance Checkpointing Prover where
   type Checkpoint Prover = ProverS

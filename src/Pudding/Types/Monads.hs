@@ -27,6 +27,7 @@ import Pudding.Types.Monads.Cont1T (Cont1T (Cont1T), mapCont1T, runCont1pT, adap
 import Pudding.Types.Monads.Errors (ProverE)
 import qualified Pudding.Core.Printer as Printer
 import Pudding.Types.Monads.Types (AfterSolve, UVReeval)
+import Data.Functor.Identity (Identity (runIdentity))
 
 -----------------
 -- Memoization --
@@ -352,6 +353,8 @@ class Deserialize fmt m t where
 newtype FreshT m r = FreshT (StateT Fresh m r)
   deriving newtype (Functor, Applicative, Monad, MonadTrans, MonadIO)
 
+type FreshM = FreshT Identity
+
 instance Monad m => Freshener (FreshT m) where
   freshen = FreshT do state \s -> (s, nextFresh s)
 
@@ -360,6 +363,9 @@ mapFreshT f (FreshT act) = FreshT (mapStateT f act)
 
 evalFreshT :: Monad m => FreshT m r -> m r
 evalFreshT (FreshT act) = evalStateT act (Fresh 0)
+
+evalFreshM :: FreshM r -> r
+evalFreshM = runIdentity . evalFreshT
 
 deriving newtype instance MonadReader r m => MonadReader r (FreshT m)
 deriving newtype instance MonadError e m => MonadError e (FreshT m)

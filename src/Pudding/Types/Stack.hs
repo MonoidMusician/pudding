@@ -10,14 +10,14 @@ module Pudding.Types.Stack where
 
 import Control.DeepSeq (NFData)
 import Control.Exception (assert)
-import Control.Lens (Iso, iso, withIso)
+import Control.Lens (Iso, iso, withIso, review)
 import qualified Data.RAList as RAL
 import Data.RAList (RAList)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty)
 import Data.Monoid (Dual(Dual, getDual))
 import Control.Applicative.Backwards (Backwards(Backwards, forwards))
-import Data.Foldable (foldl')
+import Data.Foldable (foldl', toList)
 import qualified Data.Vector as Vector
 import qualified Data.Aeson as AE
 import qualified Prettyprinter as Doc
@@ -144,6 +144,10 @@ instance AE.FromJSON a => AE.FromJSON (Stack a) where
 instance Foldable Stack where
   foldMap :: Monoid m => (a -> m) -> Stack a -> m
   foldMap f (Stack _ items) = getDual $ foldMap (Dual . f) items
+
+  length = size
+  null = (== 0) . size
+  toList = review stack
 
 instance Traversable Stack where
   traverse :: Applicative f => (a -> f b) -> Stack a -> f (Stack b)

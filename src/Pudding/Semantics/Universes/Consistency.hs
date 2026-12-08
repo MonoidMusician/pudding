@@ -10,7 +10,10 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -Wno-unrecognised-pragmas -O2 #-}
 {-# HLINT ignore "Use const", "Redundant lambda", "Redundant bracket", "Eta reduce" #-}
-module Pudding.Semantics.Universes.Consistency where
+module Pudding.Semantics.Universes.Consistency
+  ( module Pudding.Semantics.Universes.Consistency
+  , module Pudding.Semantics.Universes.Evidence
+  ) where
 
 import Prelude hiding (lookup)
 
