@@ -4,6 +4,8 @@ import Prelude
 
 import Data.Functor ((<&>))
 import Control.Comonad (Comonad(extract, extend))
+import Data.Coerce (coerce)
+import Control.Monad (join)
 
 -- | Use to conserve referential identity when possible.
 -- |
@@ -74,3 +76,18 @@ conserveM_ :: forall t m. Eq t => Functor m => t -> (t -> m t) -> m (Conserve t)
 conserveM_ t f = f t <&> \case
   t' | t' /= t -> Altered t'
   _ -> Conserved t
+
+newtype ConserveT m t = ConserveT (Conserve (m t))
+  deriving (Functor, Foldable, Traversable)
+
+runConserveT :: ConserveT m t -> Conserve (m t)
+runConserveT (ConserveT act) = act
+
+instance Applicative m => Applicative (ConserveT m) where
+  pure = ConserveT . pure . pure
+  liftA2 = coerce . liftA2 @Conserve . liftA2 @m
+
+instance (Traversable m, Monad m) => Monad (ConserveT m) where
+  (>>=) act0 f = ConserveT do
+    r0 <- runConserveT act0
+    join <$> traverse (runConserveT . f) r0

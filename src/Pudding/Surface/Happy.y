@@ -158,11 +158,16 @@ exprAtom :: { CST }
 
 -- Parse an expression inside parens
 exprInParens :: { CST }
+  : pattern { $1 }
+  | hole { $1 }
+
+pattern :: { CST }
   : expr { $1 }
-  | expr ',' exprInParens { CPair $1 $3 }
-  -- for patterns
-  | expr ':=' expr { CAssign $1 $3 }
-  | '??' { CHole Nothing Nothing }
+  | expr ',' pattern { CPair $1 $3 }
+  | expr ':=' pattern { CAssign $1 $3 }
+
+hole :: { CST }
+  : '??' { CHole Nothing Nothing }
   | '??' VNAME { CHole (Just case $2 of Token _ (Content (VariableName (Just (PlainName [] n)) PlainVar)) -> n) Nothing }
 
 -- Parse a record term or record type inside braces

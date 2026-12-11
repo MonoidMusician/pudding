@@ -100,10 +100,10 @@ data CST
 -- | info (and thus name and import resolution).
 cSentence :: NonEmpty (PartOfSpeech CST) -> CST
 -- No operators, just function applications
-cSentence sentence | Just appForm <- for sentence x =
+cSentence sentence | Just appForm <- for sentence unsubexpr =
   apps appForm
   where
-  x = \case
+  unsubexpr = \case
     Subexpr e -> Just e
     _ -> Nothing
 -- Single infix op
@@ -125,12 +125,12 @@ apps :: NonEmpty CST -> CST
 apps (f :| (arg : args)) = CApps f (arg :| args)
 apps (f :| []) = f
 
--- map {A B : % Type} : (% A -> % B) -> % List A -> % List B
--- map A B f as := $q[
+-- map @{A&B : % Type} : (% A -> % B) -> % List A -> % List B
+-- map @{A&B} f as := $q[
 --   foldr @{A, List B} (λ a bs. cons @{B} $s[f $q[a]] bs) (nil @{B})
 -- ]
--- map {A B : % Type} : (% $s[A] -> % $s[B]) -> % List $s[A] -> % List $s[B]
--- map A B f as := $q[
+-- map @{A&B : % Type} : (% $s[A] -> % $s[B]) -> % List $s[A] -> % List $s[B]
+-- map @{A&B} f as := $q[
 --   foldr @{$s[A], List $s[B]} (λ a bs. cons @{$s[B]} $s[f $q[a]] bs) (nil @{$s[B]})
 -- ]
 -- exp : Nat -> % Nat -> % Nat

@@ -18,7 +18,7 @@ import Data.Function ((&), on)
 import Data.Functor ((<&>))
 import Data.Foldable as TF
 import Data.Vector (Vector)
-import Data.Maybe (fromMaybe, mapMaybe, maybeToList)
+import Data.Maybe (fromMaybe, mapMaybe)
 import qualified Data.Vector as Vector
 import Control.Monad (join, ap, guard)
 import qualified Data.List.NonEmpty as NonEmpty
@@ -41,6 +41,12 @@ import Data.IntMap.Monoidal.Strict (MonoidalIntMap)
 import Data.Semigroup (First (First))
 import qualified Data.IntMap.Monoidal.Strict as MIM
 import Control.Lens (review)
+import Data.Functor.Compose (Compose(Compose, getCompose))
+import Control.Monad.Trans.Writer.Strict (WriterT (runWriterT), tell)
+import qualified Data.Maybe as Maybe
+import Control.Monad.Trans.Maybe (MaybeT(MaybeT))
+import Data.Conserve (Conserve(Conserved, Altered), ConserveT (ConserveT), reconserve, runConserveT)
+import Control.Comonad (Comonad(extract))
 
 
 -- Prioritized options
@@ -89,12 +95,23 @@ mkOpts = PrioOpts . go . fmap runPrioOpts
       level = join <$> NonEmpty.nonEmpty levelOpts
     in maybe id (:) level $ go opts'
 
-knockout :: forall t s.
+might :: forall f t. Alternative f => Maybe t -> f t
+might Nothing = empty
+might (Just t) = pure t
+
+knockouts :: forall t s.
   -- "transitively" @:: Bool ->
   "summarize" @:: (t -> s) ->
   ("wins" @:: (t, s) -> "loses" @:: (t, s) -> Bool) ->
   PrioOpts t -> PrioOpts t
-knockout summ cmp = PrioOpts . fmap (fmap fst . knockknock . fmap \t -> (t, summ t)) . runPrioOpts
+knockouts summ cmp = PrioOpts . fmap (knockout summ cmp) . runPrioOpts
+
+knockout :: forall t s.
+  -- "transitively" @:: Bool ->
+  "summarize" @:: (t -> s) ->
+  ("wins" @:: (t, s) -> "loses" @:: (t, s) -> Bool) ->
+  NonEmpty t -> NonEmpty t
+knockout summ cmp = fmap fst . knockknock . fmap \t -> (t, summ t)
   where
   knockknock :: NonEmpty (t, s) -> NonEmpty (t, s)
   knockknock single@(_ :| []) = single
@@ -105,7 +122,15 @@ knockout summ cmp = PrioOpts . fmap (fmap fst . knockknock . fmap \t -> (t, summ
   knock :: [(t, s)] -> [(t, s)]
   knock [] = []
   knock single@[_] = single
-  knock (hd : tl) = NonEmpty.toList $ knockknock (hd :| tl)
+  knock (hd : tl) = toList $ knockknock (hd :| tl)
+
+knockout_ :: forall t s.
+  -- "transitively" @:: Bool ->
+  "summarize" @:: (t -> s) ->
+  ("wins" @:: (t, s) -> "loses" @:: (t, s) -> Bool) ->
+  [t] -> [t]
+knockout_ _ _ [] = []
+knockout_ summ cmp (t : ts) = toList $ knockout summ cmp (t :| ts)
 
 
 -- Get the top priority options
@@ -133,15 +158,6 @@ instance Monad PrioOpts where
     -- Each option at this level gives rise to their own priority computation,
     -- which are given equally weighted priority (not lexicographic!), with the
     -- ordinary ordering of options also kept.
-    --
-    -- It is pretty standard to have some kind of traversal operation to act
-    -- as a "distributive law" for monads.
-    -- if False then do
-    --   let ConvPrio levels' = traverse (coerce . f) options
-    --   join <$> levels'
-    -- else do
-    --   let continuations = Vector.fromList (Vector.fromList . runPrioOpts . f <$> toList options)
-    --   convolves (join . NonEmpty.fromList . toList) continuations
     runPrioOpts $ mkOpts $ toList $ f <$> options
 instance Alternative PrioOpts where
   empty = mkOpts []
@@ -164,7 +180,7 @@ convolve f xs ys = ConvPrio $ [0 .. (length xs + length ys - 2)] <&>
     i <- [lower .. upper]
     j <- [s - i]
     -- i + j == s
-    NonEmpty.toList $ f (xs Vector.! i) (ys Vector.! j)
+    toList $ f (xs Vector.! i) (ys Vector.! j)
 
 convolves ::
   ("items" @:: Vector x -> "options" @:: NonEmpty y) ->
@@ -301,10 +317,10 @@ buildPrecTable (operators, chains) = (liveTable, precFreeze liveTable)
   building :: StateT (Solver, Map Text Fresh) FreshM PrecLive
   building = do
     -- First assign a Fresh to each operator
-    -- TODO: validate that they are unique?
-    !ptTable <- Map.fromList <$> for operators \(name, fixity) -> do
-      which <- freshen
-      pure (name, (which, fixity))
+    opList <- for operators \(name, fixity) ->
+      freshen <&> \which -> (name, (which, fixity))
+    let !ptTable = opList & Map.fromListWithKey
+          \k _ _ -> error $ "Duplicate operator name " <> show k
     -- Provide this table; add each relation to the solver
     runReaderT (for_ chains addChain) ptTable
     -- Now the solver is finalized
@@ -319,6 +335,7 @@ buildPrecTable (operators, chains) = (liveTable, precFreeze liveTable)
           (part, Infix) -> (Set.empty, Set.singleton part, Set.empty)
           (part, Postfix) -> (Set.empty, Set.empty, Set.singleton part)
       -- Track lower and upper bounds for each individual operator
+      -- for sorting it into tiers
       ptBounds = Map.empty & execState do
         for_ (Map.toList ptTable) \(op, (which, _)) ->
           for_ (phrasing op) \(part, _) ->
@@ -463,21 +480,38 @@ type Prior = Stack (Opts Phrased)
 type Fragment = Sequ (Opts Phrased)
 -- | A fully resolved phrase, with a resolved operator, a list of all of the
 -- | positions of operators, and children indexed by the position that they start at.
+-- |
+-- | Parents are mixfix/distfix phrases that surround another operator: like
+-- | `if: !p :then: x + y :else: z` is a tree `(if:then:else:) [ (!:), (:+:) ]`.
+-- | with children `(!:)` and `(:+:)` (the operands are not in this tree).
 data Phrased = Phrased
-  ("phrase info" @:: (L.NameForm, (Lattice, Assoc)))
-  ("op positions" @:: IntSet)
-  ("children" @:: Map Int Fragment)
+  { phrInfo :: (L.NameForm, (Lattice, Assoc))
+  , phrLocations :: !IntSet
+  , phrChildren :: !(Map Int Fragment)
+  }
+
+phrName :: Phrased -> L.NameForm
+phrName (Phrased { phrInfo = (name, _) }) = name
+phrPrec :: Phrased -> Lattice
+phrPrec (Phrased { phrInfo = (_, (prec, _)) }) = prec
+phrAssoc :: Phrased -> Assoc
+phrAssoc (Phrased { phrInfo = (_, (_, assoc)) }) = assoc
+phrPresoc :: Phrased -> (Lattice, Assoc)
+phrPresoc (Phrased { phrInfo = (_, presoc) }) = presoc
+
+
 -- | A phrase in progress
 data Phrasing = Phrasing
   -- it has some items accumulated prior to it
+  -- TODO: keep track of prior paths by an ID?
   { phrPrior :: Prior
   -- a suspended phrase (the parent of this one), with its position in the trie saved
   -- (that is, the operators that it can continue with)
   , phrSuspended :: !(Maybe (Phrasings, PhraseTrie Lattice))
   -- positions of the operators that this phrase includes directly
-  , phrPositions :: !IntSet
+  , phrLocationsSoFar :: !IntSet
   -- children, indexed by the position that they start at
-  , phrChildren :: !(Map Int Fragment)
+  , phrChildrenSoFar :: !(Map Int Fragment)
   }
 -- Several options for what the phrasing can be
 type Phrasings = Opts Phrasing
@@ -486,8 +520,8 @@ startPhrase :: Prior -> Phrasing
 startPhrase prior = Phrasing
   { phrPrior = prior
   , phrSuspended = Nothing
-  , phrPositions = IntSet.empty
-  , phrChildren = Map.empty
+  , phrLocationsSoFar = IntSet.empty
+  , phrChildrenSoFar = Map.empty
   }
 
 -- | Close a phrase off by saying what operator it has resolved to. If
@@ -496,28 +530,42 @@ startPhrase prior = Phrasing
 -- | at another point in the trie.
 -- |
 -- | Call `continuePhrase` first.
-closePhrase :: Phrasings -> Opts PhraseInfo ->
-  Opts (Either Prior (Phrasings, PhraseTrie Lattice))
-closePhrase _ [] = []
-closePhrase phrs infos = phrs <&> \(Phrasing {..}) ->
+closePhrase :: Phrasings -> Maybe (Opts PhraseInfo) ->
+  Maybe (Opts (Either Prior (Phrasings, PhraseTrie Lattice)))
+closePhrase _ Nothing = Nothing
+closePhrase phrs (Just infos) = Just $ phrs <&> \(Phrasing {..}) ->
   let
-    i = maybe (error "empty set") fst $ IntSet.minView phrPositions
-    theseOptions = infos <&> \info -> Phrased info phrPositions phrChildren
+    i = IntSet.findMin phrLocationsSoFar
+    theseOptions = infos <&> \info -> Phrased info phrLocationsSoFar phrChildrenSoFar
     thisFragment = phrPrior :> theseOptions
   in case phrSuspended of
     Nothing -> Left thisFragment
     Just (options, savedTrie) ->
       Right
-        ( options <&> \nextLevel@(Phrasing { phrChildren = opportunity }) ->
-            nextLevel
-              { phrChildren = Map.insert i (toList thisFragment) opportunity }
+        ( options <&> withChildAt i (toList thisFragment)
         , savedTrie
         )
+
+withChildAt :: Int -> Fragment -> Phrasing -> Phrasing
+withChildAt i childFragment parent =
+  parent { phrChildrenSoFar = Map.insert i childFragment $ phrChildrenSoFar parent }
+
+associate :: Assoc -> "left" @:: Phrased -> "right" @:: Phrased -> Phrased
+associate assoc l r = parent
+  { phrChildren =
+    phrChildren parent
+      & Map.insert (IntSet.findMin $ phrLocations child) [pure @NonEmpty child]
+  }
+  where
+  (parent, child) = case assoc of
+    AssocN -> error "Missing associativity"
+    AssocR -> (l, r)
+    AssocL -> (r, l)
 
 -- | Add the location to the phrase.
 continuePhrase :: Phrasings -> Int -> Phrasings
 continuePhrase phrs loc = phrs <&>
-  \phr -> phr { phrPositions = IntSet.insert loc $ phrPositions phr }
+  \phr -> phr { phrLocationsSoFar = IntSet.insert loc $ phrLocationsSoFar phr }
 
 -- | Suspend a phrasing, starting a child node (which will need to have higher
 -- | precedence in the end, but it is not worth it to determine that up front).
@@ -525,79 +573,271 @@ suspendPhrase :: Phrasings -> PhraseTrie Lattice -> Phrasing
 suspendPhrase suspend saveTrie = Phrasing
   { phrPrior = Nil
   , phrSuspended = Just (suspend, saveTrie)
-  , phrPositions = IntSet.empty
-  , phrChildren = Map.empty
+  , phrLocationsSoFar = IntSet.empty
+  , phrChildrenSoFar = Map.empty
   }
 
+-- | This maps operator locations to the set of mixfix phrases they are found in,
+-- | so that more expansive phrases (supersets) can be preferred over narrow
+-- | ones (subsets, which can always be grouped with parentheses to otherwise
+-- | disambiguate them -- the same reason that infix operators are preferred
+-- | over postfix operators).
+-- |
+-- | Example: if `(:@:)` and `(:@:@:)` are both operators, then `x @ y @ z`
+-- | must mean `(:@:@:) x y z`, not `(:@:) x ((:@:) y z)` nor `(:@:) ((:@:) x y) z`.
+type Umbrellae =
+  MonoidalIntMap (Set IntSet)
+  -- umbrella & (all . all) \(phrase :: IntSet) ->
+  --   -- at each location, the phrase appears there too
+  --   phrase & all (\loc -> lookup loc umbrella & any (member phrase)))
+
+-- | Each point gets mapped to `(Set IntSet)`, a singleton of the set we find here.
+-- | (It would be enough to keep track of maximal sets.)
+umbrella :: IntSet -> Umbrellae
+umbrella phrase = MIM.fromSet (const (Set.singleton phrase)) phrase
 
 
 
-
-type Opts = []
+type Opts = NonEmpty
 type Sequ = []
 
 gatherPhrases ::
   PhraseTrie Lattice ->
-  "to parse" @:: [(Text, Fixity)] ->
-  Sequ (Opts Fragment)
+  "to parse" @:: [(Int, (Text, Fixity))] ->
+  Maybe (Sequ (Opts Fragment), Umbrellae)
 gatherPhrases root@(Trie (Fresh i) _) toParse =
-  gatheringPhrases root 0 (MIM.singleton i ([startPhrase Nil], First root)) toParse
+  -- Start with the empty phrase preceding the root Trie
+  let fromRoot = MIM.singleton i (pure @NonEmpty (startPhrase Nil), First root) in
+  runWriterT $ gatheringPhrases root fromRoot toParse
 
 -- We see a bunch of operators at precedence level that we cannot distinguish
 -- off the bat. This gathers mixfix/distfix operators into their resolved
 -- forms, covering all possibilities that will cover the given operators.
+--
+-- The algorithm processes each input character once, moving a map of all
+-- possible points of progression forward in lockstep, since multiple of them
+-- may be traversing the same part of the trie (especially the root), as well as
+-- to deduplicate the parse forest, keeping options shared locally instead of
+-- being expanded as a Cartesian product, whenever possible.
 gatheringPhrases ::
   -- the root Trie
   "root" @:: PhraseTrie Lattice ->
-  Int ->
   -- a map from position in the Trie, as marked by its Fresh id,
   -- to progress in a phrase (all that are stopped at that point),
   -- so that each trie is only tried once (heh heh)
   MonoidalIntMap (Phrasings, First (PhraseTrie Lattice)) ->
-  -- this is the operators to parse
-  "to parse" @:: [(Text, Fixity)] ->
-  Sequ (Opts Fragment)
-gatheringPhrases _ !_ progress _ | null progress = [[]]
-gatheringPhrases _ !_ _ _EOF@[] = []
-gatheringPhrases root !loc progress (thisOp : more) = do
+  -- this is the operators to parse, bundled with their location
+  -- (note that operands are not included!)
+  "to parse" @:: [(Int, (Text, Fixity))] ->
+  -- keep track of the umbrellae, just to save a traversal later
+  WriterT Umbrellae
+    -- and only return if at least one option (for the whole sentence)
+    -- has been generated (necessary especially because `Opts` is `NonEmpty`)
+    Maybe (Sequ (Opts Fragment))
+-- finish with an empty segment
+-- drop anything still in progress: these variants did not finish in time
+gatheringPhrases _ _ _EOF@[] = lift (Just ([] :: Sequ (Opts Fragment)))
+-- nothing is being worked on: all branches failed to produce a continuation
+-- but there are characters left to parse!
+gatheringPhrases _ progress (_ : _) | null progress = lift Nothing
+gatheringPhrases root progress ((!loc, thisOp) : more) = do
   let
     fromRoot phrs = fromTrie phrs root
     fromTrie (phrs :: Phrasings) trie@(Trie (Fresh i) _) =
       -- index by the id of the Trie
       MIM.singleton i (phrs, First trie)
     fromTrieAndRoot (phrs :: Phrasings) trie =
-      fromTrie phrs trie <> fromRoot [suspendPhrase phrs trie]
-    -- We accumulate in two categories: finished phrases and
-    (stopped, progressed) = progress & foldMap \(prePhr, First (Trie _ dict)) ->
+      fromTrie phrs trie <> fromRoot (pure @NonEmpty (suspendPhrase phrs trie))
+
+    -- We accumulate in two categories: finished phrases and ongoing phrases,
+    -- with one last accumulator for `Umbrellae`
+    (stopped, progressed, acc) = progress & foldMap \(prePhr, First (Trie _ dict)) ->
       -- Look up this operator part in the trie ...
       case Map.lookup (thisOp :: (Text, Fixity)) dict of
         Nothing -> mempty
         -- ... which gives us a list of matching operators,
         Just (couldStop, keepGoing) -> TF.fold
+          -- always add the location of this operator
           let phr = continuePhrase prePhr loc in
-          [ closePhrase phr (fromMaybe [] couldStop) & foldMap \case
-              -- Stopping here finishes all pending phrases
-              Left ejected -> ([ejected], mempty)
-              -- We finish a subphrase and continue, either with another child or with the parent
+          -- the location of each operator is mapped to the set of locations
+          -- for the whole phrase (only for completed phrases, of course)
+          let posIdx = foldMap (umbrella . phrLocationsSoFar) phr in
+          let wouldStop = NonEmpty.nonEmpty =<< couldStop in
+
+          [ closePhrase phr wouldStop & (foldMap . foldMap) \case
+              -- All pending phrases are finished, if we stop here
+              Left ejected -> ([ejected], mempty, posIdx)
+              -- We finish a subphrase and continue, either with the parent or with another child
               Right (continuing, fromWhere) ->
-                (mempty, fromTrieAndRoot continuing fromWhere)
-          -- We can continue the current phrase, or we can suspend it and start a child phrase
-          , ([], fromTrieAndRoot phr keepGoing)
+                ([], fromTrieAndRoot continuing fromWhere, posIdx)
+          -- We can continue the current phrase, or we can suspend it to start a child phrase
+          , ([], fromTrieAndRoot phr keepGoing, mempty)
           ]
-  if null progressed
-    then
+
+  -- shunt the umbrellae into the monad
+  tell acc
+  -- and decide how to construct the result
+  case NonEmpty.nonEmpty stopped of
+    Just segment | null progressed || null more ->
       -- If everything has resolved so far, then we can segment it as its own
-      -- prefix on the sequence: ambiguity can be resolved independently
-      (stopped <&> toList) :
-        gatheringPhrases root (loc+1) (fromRoot [startPhrase Nil]) more
-    else
-      gatheringPhrases root (loc+1) (progressed <> fromRoot (stopped <&> startPhrase)) more
+      -- prefix on the sequence: ambiguity in that segment can be resolved
+      -- independently of later segments
+      ((segment <&> toList) :) <$>
+        gatheringPhrases root (fromRoot (pure @NonEmpty (startPhrase Nil))) more
+    mstopped ->
+      -- Otherwise the stopped items need to be restarted from the root,
+      -- and given individual sibling elements
+      let fromStopped = maybe mempty (fromRoot . fmap startPhrase) mstopped in
+      gatheringPhrases root (progressed <> fromStopped) more
 
--- phrasePreference
+
+cmpIntSet :: IntSet -> IntSet -> PartialComparison
+cmpIntSet x y =
+  case (IntSet.isSubsetOf x y, IntSet.isSubsetOf y x) of
+    (True, False) -> PosetLE
+    (True, True) -> PosetEQ
+    (False, True) -> PosetGE
+    (False, False) -> PosetUN
 
 
--- resolvePrec :: PrecFrozen -> Vector (PartOfSpeech CST) -> AppTree CST
--- resolvePrec table sentence = do
+-- | Filter map a whole `Phrased` tree, given a predicate to prune any as it
+-- | sees fit.
+filterPhrased :: (Maybe Lattice -> Phrased -> Bool) -> Sequ (Opts Fragment) -> Maybe (Sequ (Opts Fragment))
+filterPhrased pPhrased = extract . runConserveT . traverse (filterMapNE (fFragment Nothing))
+  where
+  mapConserveMaybe :: forall t. (t -> ConserveT Maybe t) -> [t] -> Conserve [t]
+  mapConserveMaybe f = fmap Maybe.catMaybes . traverse (runConserveT . f)
+
+  filterMapNE :: forall t. (t -> ConserveT Maybe t) -> NonEmpty t -> ConserveT Maybe (NonEmpty t)
+  filterMapNE f ts = case mapConserveMaybe f (toList ts) of
+    Conserved _ -> pure ts
+    Altered ts' -> ConserveT $ Altered $ NonEmpty.nonEmpty ts'
+
+  fFragment :: Maybe Lattice -> Fragment -> ConserveT Maybe Fragment
+  fFragment prec = traverse (fPhraseds prec)
+
+  fPhraseds :: Maybe Lattice -> Opts Phrased -> ConserveT Maybe (Opts Phrased)
+  fPhraseds prec = filterMapNE (fPhrased prec)
+
+  fPhrased :: Maybe Lattice -> Phrased -> ConserveT Maybe Phrased
+  fPhrased parent phr@(Phrased { phrInfo = (_, (self, _)) })
+    -- check the predicate first: this is the only place that
+    -- `Altered` is introduced (although it is explicitly preserved above)
+    | not $ pPhrased parent phr = ConserveT $ Altered Nothing
+    -- traverse the children, providing the precedence of this node:
+    -- it will return Nothing if it runs out of options for any child fragment
+    | otherwise =
+        traverse (fFragment (Just self)) (phrChildren phr)
+          <&> \children -> phr { phrChildren = children }
+
+
+-- | We can rule out a `Phrased` if its precedence is not higher than its parent,
+-- | or if its operators are a subset of another possible phrase.
+-- |
+-- | There are more conditions on precedence, because some phrases are parsed
+-- | as siblings, but that is too complicated to track here.
+viablePhrase :: Umbrellae -> Maybe Lattice -> Phrased -> Bool
+viablePhrase umbrellae parent (Phrased { phrInfo = (_, (self, _)), phrLocations = locs }) =
+  viablePrec && not shadowed
+  where
+  -- Check precedence of this phrase against its parent (if it has one)
+  viablePrec = case parent <&> (`Solver.lattice` self) of
+    Nothing -> True -- no parent
+    Just PosetLE -> True -- parent with lower precedence
+    _ -> False
+  -- We can pick any index in locs and look it up: if any set is a superset,
+  -- it will show up at any index.
+  shadowed = (any . any) (locs `IntSet.isSubsetOf`) $
+    MIM.lookup (IntSet.findMin locs) umbrellae
+
+
+-- | Trim unviable branches of the forest.
+trimPhraseTree :: Umbrellae -> Sequ (Opts Fragment) -> Maybe (Sequ (Opts Fragment))
+trimPhraseTree = filterPhrased . viablePhrase
+
+
+type PrecLadder = [Phrased]
+
+-- | Insert an expression into the right part of the ladder, or `Nothing`
+-- | if it is not comparable to the precedences in the ladder.
+climbLadder :: PrecLadder -> Phrased -> Maybe PrecLadder
+climbLadder [] phr = Just [phr]
+climbLadder (test : more) phr = case sibAssoc test phr of
+  -- Associativity
+  AssocL -> Just [associate AssocL (foldLadder (test : more)) phr]
+  -- Fail if uncomparable
+  AssocN -> Nothing
+  -- Keep looking
+  AssocR -> (test :) <$> climbLadder more phr
+
+-- | Turn a ladder into an expression, if it is no longer accepting sibling
+-- | operators.
+foldLadder :: PrecLadder -> Phrased
+foldLadder = foldr1 (associate AssocR)
+
+
+-- | Choose a resolved tree.
+linearize :: Sequ (Opts Fragment) -> [] Phrased
+linearize = fmap foldLadder . proceedTop []
+  where
+  proceedTop :: PrecLadder -> Sequ (Opts Fragment) -> [] PrecLadder
+  proceedTop prior (firstOptions : more) = do
+    soFar <- toList firstOptions >>= go prior
+    proceedTop soFar more
+  proceedTop prior [] = pure prior
+
+  go :: PrecLadder -> Sequ (Opts Phrased) -> [] PrecLadder
+  go prior (firstOptions : more) = do
+    phr <- toList firstOptions
+    soFar <- phrased prior phr
+    go soFar more
+  go prior [] = pure prior
+
+  goAtom :: Sequ (Opts Phrased) -> [] Phrased
+  goAtom = fmap foldLadder . go []
+
+  unc :: PrecLadder -> Phrased -> Bool
+  unc ladder phr = ladder & any \item -> sibAssoc item phr == AssocN
+
+  phrased :: PrecLadder -> Phrased -> [] PrecLadder
+  phrased prior phr
+    -- Check if sibling precedence fails (is uncomparable) first
+    | unc prior phr = []
+    | otherwise = mapMaybe (climbLadder prior) do
+      -- precedence of children relative to parent has already been checked
+      -- but we need to pick an option for each
+      children <- traverse
+        (fmap (\child -> [pure @NonEmpty child]) . goAtom)
+        (phrChildren phr)
+      pure $ phr { phrChildren = children }
+
+sibAssoc :: Phrased -> Phrased -> Assoc
+sibAssoc exprL exprR = associativity (phrPresoc exprL) (phrPresoc exprR)
+
+-- Associativity rules: comparable precedence or same precedence and associativity.
+associativity :: (Lattice, Assoc) -> (Lattice, Assoc) -> Assoc
+associativity (precL, assocL) (precR, assocR) =
+  case lattice precL precR of
+    PosetEQ -> case (assocL, assocR) of
+      (AssocL, AssocL) -> AssocL
+      (AssocR, AssocR) -> AssocR
+      _ -> AssocN
+    PosetLE -> AssocR
+    PosetGE -> AssocL
+    PosetUN -> AssocN
+
+
+
+makeAndChoosePhrases :: PrecFrozen -> [(Int, (Text, Fixity))] -> PrioOpts Phrased
+makeAndChoosePhrases precTable toParse = do
+  (segments, umbrellae) <- might $ gatherPhrases (ptPhrases precTable) toParse
+  segments' <- might $ trimPhraseTree umbrellae segments
+  mkOpts $ pure <$> linearize segments'
+
+
+
+-- phraseology :: PrecFrozen -> Vector (PartOfSpeech CST) -> AppTree CST
+-- phraseology table sentence = do
 --   _
 --   where
 --   tiers :: Pair Int -> _

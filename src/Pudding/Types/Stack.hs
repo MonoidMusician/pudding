@@ -17,7 +17,7 @@ import GHC.Generics (Generic)
 import Prettyprinter (Pretty)
 import Data.Monoid (Dual(Dual, getDual))
 import Control.Applicative.Backwards (Backwards(Backwards, forwards))
-import Data.Foldable (foldl', toList)
+import Data.Foldable (foldl', foldr', toList)
 import qualified Data.Vector as Vector
 import qualified Data.Aeson as AE
 import qualified Prettyprinter as Doc
@@ -148,6 +148,12 @@ instance Foldable Stack where
   length = size
   null = (== 0) . size
   toList = review stack
+
+  foldl f b (Stack _ items) = foldr (flip f) b items
+  foldr f b (Stack _ items) = foldl (flip f) b items
+
+  foldl' f b (Stack _ items) = foldr' (flip f) b items
+  foldr' f b (Stack _ items) = foldl' (flip f) b items
 
 instance Traversable Stack where
   traverse :: Applicative f => (a -> f b) -> Stack a -> f (Stack b)
