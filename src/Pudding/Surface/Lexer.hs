@@ -18,6 +18,7 @@
 -- | after this stage.
 -- |
 -- | Eventually it will be indentation-sensitive, but that needs more research.
+{- HLINT ignore "Redundant pure" -}
 module Pudding.Surface.Lexer ( module Pudding.Surface.Lexer, module Pudding.Types.Stack ) where
 
 import Prelude hiding (lex)
@@ -46,6 +47,7 @@ import qualified Data.Aeson as AE
 import Pudding.Types.Parser (SourceSpan (SourceSpan, spanEnd))
 import Control.Monad (join)
 import Pudding.Types.Stack (VariableDB(..))
+import Data.Bifunctor (Bifunctor(first))
 
 instance NFData P.SourcePos where
   rnf a = seq a ()
@@ -64,6 +66,23 @@ demo = do
         Right ts -> do
           TIO.putStrLn $ T.pack $ show ts
   demo
+
+
+simpleParse :: Relexer t -> Text -> Either Text t
+simpleParse parser input = do
+  prelexed <- first (T.pack . show) $ runIdentity $
+    P.runPT (many prelex1 <* P.eof) WHITESPACE "<simple>" input
+  result   <- first (T.pack . show) $ runIdentity $
+    P.runPT (parser <* P.eof) Nothing "<simple>" prelexed
+  pure result
+
+parse :: Relexer t -> P.SourceName -> Text -> Either Text ([LEXED], Either Text t)
+parse parser filename input = do
+  prelexed <- first (T.pack . show) $ runIdentity $
+    P.runPT (many prelex1 <* P.eof) WHITESPACE filename input
+  pure $ (prelexed,) <$> first (T.pack . show) $ runIdentity $
+    P.runPT (parser <* P.eof) Nothing filename prelexed
+
 
 -- Parsing the surface syntax is ... pretty complicated. I wanted nice pretty
 -- syntax.
@@ -500,26 +519,32 @@ prettyMod :: [Text] -> Doc.Doc ann
 prettyMod = foldMap \mname ->
   Doc.pretty mname <> reflow "'"
 
+namePhrase :: (Maybe Text, [Text], Maybe Text) -> Text
+namePhrase (Just pre, [], Nothing) = pre <> ":"
+namePhrase (Nothing, [], Just post) = ":" <> post
+namePhrase (pre, inf, post) = T.intercalate ":"
+  [ fold pre
+  , T.intercalate ":" inf
+  , fold post
+  ]
+
 instance Doc.Pretty NameForm where
   pretty = \case
     PlainName qual name -> prettyMod qual <> Doc.pretty name
     CompoundName qual name -> prettyMod qual <> intercalateMap1 (Doc.pretty ("." :: String)) Doc.pretty name
+    -- OperatorName qual Nothing [inf] Nothing -> prettyMod qual <> fold
+    --   [ reflow "("
+    --   , reflow inf
+    --   , reflow ")"
+    --   ]
     OperatorName qual pre inf post -> prettyMod qual <> fold
       [ reflow "("
-      , reflow $ T.intercalate ":"
-        [ fold pre
-        , T.intercalate ":" inf
-        , fold post
-        ]
+      , reflow $ namePhrase (pre, inf, post)
       , reflow ")"
       ]
     DistfixPhrase qual pre inf post -> prettyMod qual <> fold
       [ reflow "("
-      , reflow $ T.intercalate ":"
-        [ fold pre
-        , T.intercalate ":" inf
-        , fold post
-        ]
+      , reflow $ namePhrase (pre, inf, post)
       , reflow ")"
       ]
 instance Doc.Pretty OpForm where
@@ -692,32 +717,10 @@ tokenize1 = tokenizeWrapper $ asum
     -- Bracketed operators
     , Bracketed <$> qualifier <*> (pOP <|> pure mempty) <*>
         some1 (liftA2 (,) (pB "[" *> tokenize <* pB "]") (pOP <|> pure mempty))
-    -- A variable, including a bare name and `x@^0`/`x@_0` index/level notation
-    , VariableName . Just
-        <$> anyNameForm []
-        <*> asum
-          [ DBIndex . read . T.unpack <$> (pB "@^" *> pNUM)
-          , DBLevel . read . T.unpack <$> (pB "@_" *> pNUM)
-          , pure PlainVar
-          ]
-    -- A strictly qualified name, `Module'Path'To'identifier`
-    , VariableName . Just <$> (qualifier >>= anyNameForm) <*> pure PlainVar
-    -- An anonymous variable index or level
-    , VariableName Nothing <$> asum
-        [ DBIndex . read . T.unpack <$> (pB "@^" *> pNUM)
-        , DBLevel . read . T.unpack <$> (pB "@_" *> pNUM)
-        ]
+    -- Variable names, qualified or with index/level (but not both)
+    , uncurry VariableName <$> anyVariableName
     -- Plain operators and distfix operators
-    , QualifiedOp <$> longestOf
-        [ PlainOp <$> qualifier <*> pOP
-        , DistPrefix  <$>                       qualifier  <*> (pNAME <* pB ":" <* spaces1)
-        , DistInfix   <$> (spaces1 *> pB ":" *> qualifier) <*> (pNAME <* pB ":" <* spaces1)
-        , DistPostfix <$> (spaces1 *> pB ":" *> qualifier) <*> pNAME
-        , DistPrefix  <$>                       qualifier  <*> (pNAME <* pB "·" <* spaces1)
-        , DistInfix   <$> (spaces1 *> pB "·" *> qualifier) <*> (pNAME <* pB "·" <* spaces1)
-        , DistPostfix <$> (spaces1 *> pB "·" *> qualifier) <*> pNAME
-        -- TODO: smart errors
-        ]
+    , QualifiedOp <$> anyOperator
     -- A module name on its own, `Control'Monad'`
     , ModuleName <$> some pMOD
     -- An attribute
@@ -744,6 +747,47 @@ tokenize1 = tokenizeWrapper $ asum
     , Content . Braces <$> braces tokenize
     ]
   ]
+
+parseVariable :: Text -> Either Text (Maybe NameForm, VariableDB)
+parseVariable = simpleParse anyVariableName
+
+anyVariableName :: Relexer (Maybe NameForm, VariableDB)
+anyVariableName = asum
+  -- A variable, including a bare name and `x@^0`/`x@_0` index/level notation
+  [ (,) . Just
+      <$> anyNameForm []
+      <*> asum
+        [ DBIndex . read . T.unpack <$> (pB "@^" *> pNUM)
+        , DBLevel . read . T.unpack <$> (pB "@_" *> pNUM)
+        , pure PlainVar
+        ]
+  -- A strictly qualified name, `Module'Path'To'identifier`
+  , (,) . Just <$> (qualifier >>= anyNameForm) <*> pure PlainVar
+  -- An anonymous variable index or level
+  , (,) Nothing <$> asum
+      [ DBIndex . read . T.unpack <$> (pB "@^" *> pNUM)
+      , DBLevel . read . T.unpack <$> (pB "@_" *> pNUM)
+      ]
+  ]
+
+parseOperator :: Text -> Either Text OpForm
+parseOperator = simpleParse anyOperator
+
+anyOperator :: Relexer OpForm
+anyOperator = longestOf
+  [ PlainOp <$> qualifier <*> pOP
+  , DistPrefix  <$>                       qualifier  <*> (pNAME <* pB ":" <* spaces1)
+  , DistInfix   <$> (spaces1 *> pB ":" *> qualifier) <*> (pNAME <* pB ":" <* spaces1)
+  , DistPostfix <$> (spaces1 *> pB ":" *> qualifier) <*> pNAME
+  , DistPrefix  <$>                       qualifier  <*> (pNAME <* pB "·" <* spaces1)
+  , DistInfix   <$> (spaces1 *> pB "·" *> qualifier) <*> (pNAME <* pB "·" <* spaces1)
+  , DistPostfix <$> (spaces1 *> pB "·" *> qualifier) <*> pNAME
+  -- TODO: smart errors
+  ]
+
+parseNameForm :: Text -> Either Text NameForm
+parseNameForm = simpleParse do
+  (qualifier <|> pure []) >>= anyNameForm
 
 anyNameForm :: [Text] -> Relexer NameForm
 anyNameForm qual = longestOf

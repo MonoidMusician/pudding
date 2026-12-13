@@ -374,7 +374,7 @@ printCST = dbgPrec \case
       args <&> \case
         (Nothing, e) -> printCST e
         (Just (n, v), e) -> spaced [pretty n <> pretty v, lit ":=", printCST e]
-    Subexpr e -> printCST e
+    Subexpr e -> withPrec PrecApp fold [printCST e]
 
   CVar  n v -> foldMap pretty n <> pretty v
   CMod mods -> mods & foldMap \mname ->

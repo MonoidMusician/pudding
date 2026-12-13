@@ -1,9 +1,12 @@
-{-# LANGUAGE RecordWildCards #-}
-module Pudding.Surface.Operators where
+{-# LANGUAGE RecordWildCards, PartialTypeSignatures #-}
+module Pudding.Surface.Operators
+  ( module Pudding.Surface.Operators
+  , module ReExports
+  ) where
 
 import Prelude
 
-import Pudding.Surface.Parser (CST(..), PartOfSpeech(..))
+import Pudding.Surface.Parser (CST(..), PartOfSpeech(..), cSentence)
 import Pudding.Types.Base (Plicit(..), Fresh (Fresh), type (@::), Assoc(..), Fixity(..))
 import Data.List.NonEmpty (NonEmpty((:|)))
 import Data.Map (Map)
@@ -18,13 +21,13 @@ import Data.Function ((&), on)
 import Data.Functor ((<&>))
 import Data.Foldable as TF
 import Data.Vector (Vector)
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, mapMaybe, isNothing)
 import qualified Data.Vector as Vector
-import Control.Monad (join, ap, guard)
+import Control.Monad (join, ap, guard, when)
 import qualified Data.List.NonEmpty as NonEmpty
 import Data.Coerce (coerce)
 import Control.Monad.State.Class (get, put)
-import Control.Monad.Trans.State.Strict (StateT, evalStateT, modify', execState, evalState)
+import Control.Monad.Trans.State.Strict (StateT (StateT), evalStateT, modify', execState, evalState, runState)
 import Control.Monad.Trans (lift)
 import Data.Traversable (for)
 import qualified Data.List as List
@@ -35,18 +38,22 @@ import Control.Applicative (Alternative(..))
 import Data.Bifunctor (Bifunctor(bimap))
 import Pudding.Types.Monads (evalFreshT, FreshT, FreshM, Freshener (freshen), evalFreshM)
 import Control.Monad.Trans.Reader (ReaderT(runReaderT), ask)
-import Pudding.Core.Types (Stack, pattern Nil, pattern (:>), stack)
+import Pudding.Core.Types (Stack, pattern Nil, pattern (:>))
 import Data.IntSet (IntSet)
 import Data.IntMap.Monoidal.Strict (MonoidalIntMap)
 import Data.Semigroup (First (First))
 import qualified Data.IntMap.Monoidal.Strict as MIM
-import Control.Lens (review)
-import Data.Functor.Compose (Compose(Compose, getCompose))
+import Data.Functor.Identity (Identity(..))
+import Data.Functor.Compose (Compose(..))
 import Control.Monad.Trans.Writer.Strict (WriterT (runWriterT), tell)
 import qualified Data.Maybe as Maybe
 import Control.Monad.Trans.Maybe (MaybeT(MaybeT))
 import Data.Conserve (Conserve(Conserved, Altered), ConserveT (ConserveT), reconserve, runConserveT)
 import Control.Comonad (Comonad(extract))
+import Control.DeepSeq (force)
+import qualified Debug.Trace as Debug
+import Pudding.Surface.DSLs (PrecedenceDSL(..), PrecDesc(..), expandPrecedence)
+import qualified Pudding.Surface.DSLs as ReExports (PrecedenceDSL(..), PrecDesc(..))
 
 
 -- Prioritized options
@@ -283,17 +290,19 @@ precTier tiers (_, precs)
 -- A basic way to initialize precedence information
 type PrecInfo =
   ( "operators" @:: [(L.NameForm, Assoc)]
-  , ["prec chain" @:: [Either Text L.NameForm]]
+  , "releations" @:: PrecedenceDSL
   )
 
 -- | A table of all the precedence information required for efficient operator parsing.
 data PrecTable prec = PrecTable
   -- A poset solver for precedences
   { ptSolver :: Solver
+  -- Precedence of function application
+  , precApp :: prec
   -- Precedence and associativity of each operator
   , ptTable :: Map L.NameForm (prec, Assoc)
   -- Named precedence levels
-  , ptNamed :: Map Text prec
+  , ptNamed :: Map (Text, Maybe Bool) prec
   -- Precedence bounds for each individual operator
   , ptBounds :: Map Text (PBounds prec)
   -- Fixity for each individual operator
@@ -309,20 +318,38 @@ type PrecLive = PrecTable Fresh
 type PrecFrozen = PrecTable Lattice
 
 buildPrecTable :: PrecInfo -> (PrecLive, PrecFrozen)
-buildPrecTable (operators, chains) = (liveTable, precFreeze liveTable)
+buildPrecTable (assocOperators, precedences) = (liveTable, precFreeze liveTable)
   where
   liveTable :: PrecLive
   liveTable = evalFreshM $ (Solver.base, Map.empty) & evalStateT building
 
-  building :: StateT (Solver, Map Text Fresh) FreshM PrecLive
+  building :: StateT (Solver, Map (Text, Maybe Bool) Fresh) FreshM PrecLive
   building = do
-    -- First assign a Fresh to each operator
+    let
+      chains = expandPrecedence precedences
+      nonAssocOps = List.filter (`notElem` Set.fromList (fst <$> assocOperators)) $
+        List.nub $ chains >>= \case
+          (OpPrec x, _, OpPrec y) -> [x, y]
+          (OpPrec x, _, _) -> [x]
+          (_, _, OpPrec y) -> [y]
+          _ -> []
+      operators = assocOperators <> fmap (, AssocN) nonAssocOps
+    -- Function application is a little special
+    precApp <- do
+      which <- freshen
+      (solver, named) <- get
+      solver' <- case Solver.relate (which, Solver.Equal, which) solver of
+        Nothing -> error "solver failed"
+        Just !s -> pure s
+      put (solver', named)
+      pure which
+    -- Assign a Fresh to each operator
     opList <- for operators \(name, fixity) ->
       freshen <&> \which -> (name, (which, fixity))
     let !ptTable = opList & Map.fromListWithKey
           \k _ _ -> error $ "Duplicate operator name " <> show k
     -- Provide this table; add each relation to the solver
-    runReaderT (for_ chains addChain) ptTable
+    ptTable & runReaderT (for_ chains addChain)
     -- Now the solver is finalized
     (!ptSolver, !ptNamed) <- get
     let
@@ -345,25 +372,24 @@ buildPrecTable (operators, chains) = (liveTable, precFreeze liveTable)
         Nothing -> PosetUN
     pure $ PrecTable {..}
 
-  addChain (x : y : zs) = do
+  addChain (x, rel, y) = do
     x' <- lookupLevel x
     y' <- lookupLevel y
     (solver, named) <- get
-    solver' <- case Solver.relate (x', Solver.LessThanEqual, y') solver of
+    solver' <- case Solver.relate (x', rel, y') solver of
       Nothing -> error "solver failed"
       Just !s -> pure s
     put (solver', named)
-    addChain (y : zs)
-  addChain _ = pure ()
 
-  lookupLevel (Left name) = do
+  lookupLevel (NamedPrec " " Nothing) = pure $ Fresh 0
+  lookupLevel (NamedPrec name side) = do
     (solver, named) <- get
-    case Map.lookup name named of
+    case Map.lookup (name, side) named of
       Just v -> pure v
       Nothing -> do
         v <- freshen
-        v <$ put (solver, Map.insert name v named)
-  lookupLevel (Right op) = do
+        v <$ put (solver, Map.insert (name, side) v named)
+  lookupLevel (OpPrec op) = do
     tbl <- ask
     pure $ fst $ tbl Map.! op
 
@@ -372,6 +398,7 @@ buildPrecTable (operators, chains) = (liveTable, precFreeze liveTable)
 precFreeze :: PrecLive -> PrecFrozen
 precFreeze pt@(PrecTable { ptSolver = solver }) = PrecTable
   { ptSolver = solver
+  , precApp = frz (precApp pt)
   , ptTable = first frz <$> ptTable pt
   , ptNamed = frz <$> ptNamed pt
   , ptBounds = pbounds lattice mempty . pb <$> ptBounds pt
@@ -408,7 +435,7 @@ data Thingy
   = Op Fixity L.OpForm
   | Gathered CST [(Plicit, CST)]
 
-classifyOp :: PrecFrozen -> L.OpForm -> PrioOpts Fixity
+classifyOp :: PrecTable t -> L.OpForm -> PrioOpts Fixity
 classifyOp _  (L.DistPrefix _ _)  = pure Prefix
 classifyOp _  (L.DistInfix _ _)   = pure Infix
 classifyOp _  (L.DistPostfix _ _) = pure Postfix
@@ -422,6 +449,19 @@ classifyOp pt (L.PlainOp qual name) = join $ PrioOpts
       then pure v
       else PrioOpts []
   (pref, inf, postf) = ptFixity pt
+
+-- position of previous prefix/infix operator
+classifyOp' :: PrecTable t -> (Int, L.OpForm) -> StateT (Maybe Int) PrioOpts Fixity
+classifyOp' tbl (i, op) = do
+  prev <- get
+  fixity <- lift $ classifyOp tbl op
+  case prev of
+    Just j | j == i-1 ->
+      case fixity of
+        Prefix -> pure ()
+        _ -> lift $ PrioOpts []
+    _ -> pure ()
+  fixity <$ put (i <$ guard (fixity /= Postfix))
 
 -- chooseFixity :: PrecFrozen -> [PartOfSpeech CST] -> [[Thingy]]
 -- chooseFixity pt = traverse \case
@@ -445,6 +485,13 @@ buildTrie ::
   PhraseTrie prec
 buildTrie operators = snd $ foldr addToTrie
   (1, Trie (Fresh 0) Map.empty) operators
+
+lookupTrie :: Ord k => [k] -> Trie k v -> Maybe v
+lookupTrie = go Nothing where
+  go r [] _ = r
+  go _ (k : ks) (Trie _ dict) = do
+    (r, t) <- Map.lookup k dict
+    go r ks t
 
 -- | Extract the individual operators from a phrase, with their position
 -- | (prefix, infix, or postfix).
@@ -489,6 +536,7 @@ data Phrased = Phrased
   , phrLocations :: !IntSet
   , phrChildren :: !(Map Int Fragment)
   }
+  deriving (Show)
 
 phrName :: Phrased -> L.NameForm
 phrName (Phrased { phrInfo = (name, _) }) = name
@@ -498,6 +546,11 @@ phrAssoc :: Phrased -> Assoc
 phrAssoc (Phrased { phrInfo = (_, (_, assoc)) }) = assoc
 phrPresoc :: Phrased -> (Lattice, Assoc)
 phrPresoc (Phrased { phrInfo = (_, presoc) }) = presoc
+
+phrFixity :: Phrased -> Int -> Fixity
+phrFixity phr = (Map.!) $ Map.fromList $ List.zip
+  (IntSet.toAscList (phrLocations phr))
+  (snd <$> phrasing (phrName phr))
 
 
 -- | A phrase in progress
@@ -536,6 +589,7 @@ closePhrase _ Nothing = Nothing
 closePhrase phrs (Just infos) = Just $ phrs <&> \(Phrasing {..}) ->
   let
     i = IntSet.findMin phrLocationsSoFar
+      & maybe id (min . fst) (Map.lookupMin phrChildrenSoFar)
     theseOptions = infos <&> \info -> Phrased info phrLocationsSoFar phrChildrenSoFar
     thisFragment = phrPrior :> theseOptions
   in case phrSuspended of
@@ -554,13 +608,15 @@ associate :: Assoc -> "left" @:: Phrased -> "right" @:: Phrased -> Phrased
 associate assoc l r = parent
   { phrChildren =
     phrChildren parent
-      & Map.insert (IntSet.findMin $ phrLocations child) [pure @NonEmpty child]
+      & Map.insert i [pure @NonEmpty child]
   }
   where
   (parent, child) = case assoc of
     AssocN -> error "Missing associativity"
     AssocR -> (l, r)
     AssocL -> (r, l)
+  i = IntSet.findMin (phrLocations child)
+    & maybe id (min . fst) (Map.lookupMin (phrChildren child))
 
 -- | Add the location to the phrase.
 continuePhrase :: Phrasings -> Int -> Phrasings
@@ -747,7 +803,7 @@ viablePhrase umbrellae parent (Phrased { phrInfo = (_, (self, _)), phrLocations 
     _ -> False
   -- We can pick any index in locs and look it up: if any set is a superset,
   -- it will show up at any index.
-  shadowed = (any . any) (locs `IntSet.isSubsetOf`) $
+  shadowed = (any . any) (locs `IntSet.isProperSubsetOf`) $
     MIM.lookup (IntSet.findMin locs) umbrellae
 
 
@@ -832,14 +888,169 @@ makeAndChoosePhrases :: PrecFrozen -> [(Int, (Text, Fixity))] -> PrioOpts Phrase
 makeAndChoosePhrases precTable toParse = do
   (segments, umbrellae) <- might $ gatherPhrases (ptPhrases precTable) toParse
   segments' <- might $ trimPhraseTree umbrellae segments
-  mkOpts $ pure <$> linearize segments'
+  mkOpts $ pure <$> linearize ({-Debug.traceShowId-} segments')
 
 
+phraseology :: PrecFrozen -> Vector (PartOfSpeech CST) -> CST
+phraseology table sentence = uniqueParse $ phraseologies table sentence
+  where
+  uniqueParse :: [] t -> t
+  uniqueParse opts = case opts of
+    [] -> error "Operator parse failed"
+    [!o] -> o
+    _ -> error "Operator parse ambiguity"
 
--- phraseology :: PrecFrozen -> Vector (PartOfSpeech CST) -> AppTree CST
--- phraseology table sentence = do
---   _
---   where
---   tiers :: Pair Int -> _
---   tiers (start, stop) = Vector.slice
 
+phraseologies :: PrecFrozen -> Vector (PartOfSpeech CST) -> [] CST
+phraseologies table sentence = topPriority do
+  selectedOps <- Nothing & evalStateT do
+    for bareOps \(i, op) ->
+      classifyOp' table (i, op) <&> \fixity -> (i, (opName op, fixity))
+  chosenPhraseTree <- makeAndChoosePhrases table selectedOps
+  pure $ reassemble table sentence $ {-Debug.traceShowId-} chosenPhraseTree
+  where
+  -- tiers :: Pair Int -> _
+  -- tiers (start, stop) = Vector.slice
+
+  bareOps :: [(Int, L.OpForm)]
+  bareOps = toList $ sentence & Vector.imapMaybe \i -> \case
+    SOp op -> Just (i, op)
+    _ -> Nothing
+  -- TODO: qualifier
+  opName = \case
+    L.DistPrefix qual name -> name
+    L.DistInfix qual name -> name
+    L.DistPostfix qual name -> name
+    L.PlainOp qual name -> name
+
+-- The `Phrased` data structure provides a blueprint for assembling the
+-- tree, adding the operands to the chosen tree of operators, but there are still
+-- details with making sure the operands belong to the right node and
+-- assembling implicit arguments and function arguments.
+reassemble :: PrecFrozen -> Vector (PartOfSpeech CST) -> Phrased -> CST
+reassemble table sentence chosenPhraseTree =
+  (0, mempty) & evalState do
+    result <- if Solver.lattice (precApp table) (phrPrec chosenPhraseTree) == PosetLE
+      then do
+        before <- consumeArgsBelow chosenPhraseTree
+        middle <- assemble chosenPhraseTree
+        after  <- consumeArgsBelow chosenPhraseTree
+        pure case (before, middle, after) of
+          ([], _, []) -> middle
+          -- TODO: CApps
+          ([], _, _)  -> CSentence (Subexpr middle :| after)
+          (fun : prior, _, _) -> CSentence (fun :| prior <> [Subexpr middle] <> after)
+      else do assemble chosenPhraseTree
+    (i, _) <- get
+    when (i /= length sentence) do
+      error $ "Did not consume full sentence (" <> show i <> " out of " <> show (length sentence) <> ") with phrase " <> show chosenPhraseTree <> " producing " <> show result
+    pure result
+  where
+  -- Grab the name of the operator to start the sentence.
+  startAppTree :: Phrased -> [PartOfSpeech CST] -> CST
+  startAppTree phr = CSentence . (Subexpr (CVar (Just $ phrName phr) L.PlainVar) :|)
+
+  assemble :: Phrased -> StateT (Int, IntSet) Identity CST
+  assemble phr = do
+    -- Grab implicit arguments that follow the first operator in the phrase
+    let
+      grabImplicits taken i = do
+        case sentence Vector.!? i of
+          Just imps@(SImplicits _) -> do
+            (imps :) <$> grabImplicits (IntSet.insert i taken) (i+1)
+          _ -> [] <$ do modify' $ second (<> taken)
+    grabbed <- grabImplicits mempty $
+      1 + IntSet.findMin (phrLocations phr)
+    scanned <- scan phr
+    pure $ startAppTree phr $ (grabbed <> scanned)
+
+  -- Scan a particular phrase.
+  scan :: Phrased -> StateT (Int, IntSet) Identity [PartOfSpeech CST]
+  scan phr = do
+    (i, taken) <- get
+    let
+      adv = put (i + 1, taken)
+      nextOp = IntSet.lookupGE i (phrLocations phr)
+      nextCh = Map.lookupGE i (phrChildren phr) <&> fst
+      -- lazy!
+      nextChild = case nextCh >>= (`Map.lookup` phrChildren phr) of
+        Just [childPhrase :| []] -> childPhrase
+        Just _ -> error "Child phrase not disambiguated/associated"
+        Nothing -> error "Child phrase not found"
+      belongsToChild =
+        case Map.lookupGE i (phrChildren phr) of
+          Just (j, [x :| []])
+            | nextCh < nextOp || isNothing nextOp
+            , phrFixity (drillOpAt j x) j /= Prefix -> True
+          _ -> False
+
+    case sentence Vector.!? i of
+      Just (SOp _)
+        -- operator belongs to this phrase
+        | Just i == nextOp -> adv *> scan phr
+        -- prefix operator belonging to child
+        | Just i == nextCh -> do
+            child <- assemble nextChild
+            (Subexpr child :) <$> scan phr
+        -- lower precedence postfix operator
+        | otherwise -> pure []
+      Just (SImplicits _)
+        -- implicit argument already taken
+        | IntSet.member i taken -> adv *> scan phr
+        -- well it should have been
+        | otherwise -> error "Unexpected implicit after argument"
+      Just expr@(Subexpr _)
+        -- expression belongs to child, so start parsing that
+        | belongsToChild -> do
+            child <- assemble nextChild
+            (Subexpr child :) <$> scan phr
+        -- precedence is already above function application
+        | Solver.lattice (precApp table) (phrPrec phr) == PosetLE ->
+            adv *> do (expr :) <$> scan phr
+        -- all ours: parse it as function application
+        | otherwise -> adv *> do
+            args <- consumeArgsBelow phr
+            let
+              applied = case args of
+                [] -> expr
+                _ -> Subexpr (cSentence (expr :| args))
+            (applied :) <$> scan phr
+      -- all done!
+      Nothing -> pure []
+
+  -- Consume function arguments, implicit and explicit.
+  consumeArgsBelow :: Phrased -> StateT (Int, IntSet) Identity [PartOfSpeech CST]
+  consumeArgsBelow phr = do
+    (i, taken) <- get
+    let
+      adv = put (i + 1, taken)
+      -- look ahead one
+      tightPostfixPrec = case sentence Vector.!? (i+1) of
+        Just (SOp _) | found <- drillOpAt (i+1) phr ->
+          Solver.lattice (precApp table) (phrPrec found) == PosetLE
+            && phrFixity found (i+1) /= Prefix
+        _ -> False
+    case sentence Vector.!? i of
+      Just imps@(SImplicits _)
+        -- skip it
+        | IntSet.member i taken -> adv *> consumeArgsBelow phr
+        -- include it
+        | otherwise -> adv *> do
+            (imps :) <$> consumeArgsBelow phr
+      Just arg@(Subexpr _)
+        -- the postfix operator is the direct argument,
+        -- this expression is just an argument to it
+        | tightPostfixPrec -> pure []
+        -- a regular argument
+        | otherwise -> adv *> do
+            (arg :) <$> consumeArgsBelow phr
+      _ -> pure []
+
+-- Find the exact child phrase that includes the operator at index `i`.
+drillOpAt :: Int -> Phrased -> Phrased
+drillOpAt i phr
+  | IntSet.member i (phrLocations phr) = phr
+  -- FIXME?
+  | otherwise = drillOpAt i case Map.lookupLE i $ phrChildren phr of
+      Just (_, [childPhrase :| []]) -> childPhrase
+      _ -> error "Child phrase not disambiguated/associated"

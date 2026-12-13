@@ -142,6 +142,7 @@ library
         Pudding.Semantics.Universes.Fused,
         Pudding.Surface.Lexer,
         Pudding.Surface.Parser,
+        Pudding.Surface.DSLs,
         -- automatically compiled with Happy
         Pudding.Surface.Happy,
         Pudding.Surface.Surface,
@@ -193,7 +194,8 @@ test-suite pudding-test
     other-modules:
         UnitTest,
         EvalTest,
-        ParserTest,
+        CoreParserTest,
+        SurfaceTest,
         SolverTest,
         FileTest,
         Testing,

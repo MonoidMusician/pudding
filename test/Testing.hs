@@ -70,7 +70,7 @@ wrapExceptions m = catch m
     return (Nothing, [], [s])
 
 runTest :: TestName -> String -> r -> Test r a -> IO TestResult
-runTest parent name context (Test m) = do
+runTest parent name context ~(Test m) = do
   let fullName = child parent name
   (_, r, fs) <- wrapExceptions (m (fullName, context))
   let result = TestResult name r fs

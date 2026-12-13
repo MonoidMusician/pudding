@@ -1,4 +1,4 @@
-module ParserTest (parserTest, sourceSpanTest) where
+module CoreParserTest (coreParserTest, sourceSpanTest) where
 
 import Control.Applicative (many)
 import Control.Monad.IO.Class (liftIO)
@@ -14,8 +14,8 @@ import Pudding.Core.Printer (formatCore, Style (Ansi))
 import Pudding.Core.Types
 import Testing
 
-parserTest :: TestSuite
-parserTest = TestSuite "ParserTest" do
+coreParserTest :: TestSuite
+coreParserTest = TestSuite "CoreParserTest" do
   runSuite termTest
   runSuite sourceSpanTest
 
@@ -116,7 +116,3 @@ sourceSpanTest = TestSuite "SourceSpanTest" do
     expectSpan ((5, 4), (5, 24)) meta
     expectSpan ((5, 4), (5, 15)) lmeta
     expectSpan ((5, 17), (5, 23)) rmeta
-
-mixfixTests :: TestSuite
-mixfixTests = TestSuite "MixfixTest" do
-  pure ()

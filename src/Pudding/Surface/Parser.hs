@@ -107,17 +107,14 @@ cSentence sentence | Just appForm <- for sentence unsubexpr =
     Subexpr e -> Just e
     _ -> Nothing
 -- Single infix op
-cSentence (Subexpr l :| [SOp (L.PlainOp qual op), Subexpr r]) =
-  apps (CVar (Just $ L.OperatorName qual Nothing [op] Nothing) L.PlainVar :| [l, r])
+-- cSentence (Subexpr l :| [SOp (L.PlainOp qual op), Subexpr r]) =
+--   apps (CVar (Just $ L.OperatorName qual Nothing [op] Nothing) L.PlainVar :| [l, r])
 -- Single prefix op
 cSentence (SOp (L.PlainOp qual op) :| [Subexpr arg]) =
   apps (CVar (Just $ L.OperatorName qual (Just op) [] Nothing) L.PlainVar :| [arg])
 -- Single postfix op
 cSentence (Subexpr arg :| [SOp (L.PlainOp qual op)]) =
   apps (CVar (Just $ L.OperatorName qual Nothing [] (Just op)) L.PlainVar :| [arg])
--- Pair
-cSentence (SOp (L.PlainOp [] "[") :| [Subexpr l, SOp (L.PlainOp [] ","), Subexpr r, SOp (L.PlainOp [] "]")]) =
-  CArray [l, r]
 -- Needs disambiguation still
 cSentence sentence = CSentence sentence
 
