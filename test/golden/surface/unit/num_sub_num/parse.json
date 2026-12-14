@@ -1,34 +1,29 @@
 {
     "contents": [
         {
-            "contents": [
-                {
-                    "contents": [
-                        [],
-                        null,
-                        [
-                            "-"
-                        ],
-                        null
-                    ],
-                    "tag": "OperatorName"
-                },
-                {
-                    "tag": "PlainVar"
-                }
-            ],
-            "tag": "CVar"
-        },
-        [
-            {
+            "contents": {
                 "contents": "4",
                 "tag": "CNum"
             },
-            {
+            "tag": "Subexpr"
+        },
+        {
+            "contents": {
+                "contents": [
+                    [],
+                    "-"
+                ],
+                "tag": "PlainOp"
+            },
+            "tag": "SOp"
+        },
+        {
+            "contents": {
                 "contents": "6",
                 "tag": "CNum"
-            }
-        ]
+            },
+            "tag": "Subexpr"
+        }
     ],
-    "tag": "CApps"
+    "tag": "CSentence"
 }

@@ -61,6 +61,18 @@
   ( Just ( OperatorName [] Nothing [ "+", "-", "*", "/" ] Nothing ) )
   PlainVar
 , VariableName
+  ( Just ( OperatorName [] ( Just "+" ) [ "-[", "]*" ] ( Just "/" ) ) )
+  PlainVar
+, VariableName
+  ( Just ( OperatorName [] ( Just "+" ) [ "-[", "]*", "/" ] Nothing ) )
+  PlainVar
+, VariableName
+  ( Just ( OperatorName [] Nothing [ "+", "-[", "]*" ] ( Just "/" ) ) )
+  PlainVar
+, VariableName
+  ( Just ( OperatorName [] Nothing [ "+", "-[", "]*", "/" ] Nothing ) )
+  PlainVar
+, VariableName
   ( Just ( OperatorName [ "M", "N" ] Nothing [ "+" ] Nothing ) )
   PlainVar
 , VariableName
@@ -107,6 +119,22 @@
   PlainVar
 , VariableName
   ( Just ( OperatorName [ "M", "N" ] Nothing [ "+", "-", "*", "/" ] Nothing ) )
+  PlainVar
+, VariableName
+  ( Just ( OperatorName [ "M", "N" ] ( Just "+" ) [ "-[", "]*" ] ( Just "/" ) )
+  )
+  PlainVar
+, VariableName
+  ( Just ( OperatorName [ "M", "N" ] ( Just "+" ) [ "-[", "]*", "/" ] Nothing )
+  )
+  PlainVar
+, VariableName
+  ( Just ( OperatorName [ "M", "N" ] Nothing [ "+", "-[", "]*" ] ( Just "/" ) )
+  )
+  PlainVar
+, VariableName
+  ( Just ( OperatorName [ "M", "N" ] Nothing [ "+", "-[", "]*", "/" ] Nothing )
+  )
   PlainVar
 , VariableName ( Just ( DistfixPhrase [] Nothing [ "or" ] Nothing ) ) PlainVar
 , VariableName

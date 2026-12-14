@@ -2973,17 +2973,178 @@
             [
                 33,
                 1,
+                33,
+                2
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "(",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                2,
+                33,
+                3
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                3,
+                33,
+                4
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                4,
+                33,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                5,
+                33,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                6,
+                33,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                7,
+                33,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                8,
+                33,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                9,
+                33,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                10,
+                33,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                11,
+                33,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                33,
+                12,
                 34,
                 1
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "(+:-[:]*:/)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "tag": "WHITESPACE"
         }
     ],
     [
@@ -2991,17 +3152,193 @@
             [
                 34,
                 1,
+                34,
+                2
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "(",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                2,
+                34,
+                3
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                3,
+                34,
+                4
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                4,
+                34,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                5,
+                34,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                6,
+                34,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                7,
+                34,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                8,
+                34,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                9,
+                34,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                10,
+                34,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                11,
+                34,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                12,
+                34,
+                13
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                34,
+                13,
                 35,
                 1
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "(+:-[:]*:/:)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "tag": "WHITESPACE"
         }
     ],
     [
@@ -3009,17 +3346,193 @@
             [
                 35,
                 1,
+                35,
+                2
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "(",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                2,
+                35,
+                3
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                3,
+                35,
+                4
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                4,
+                35,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                5,
+                35,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                6,
+                35,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                7,
+                35,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                8,
+                35,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                9,
+                35,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                10,
+                35,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                11,
+                35,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                12,
+                35,
+                13
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                35,
+                13,
                 36,
                 1
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "(:+:-[:]*:/)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "tag": "WHITESPACE"
         }
     ],
     [
@@ -3027,24 +3540,201 @@
             [
                 36,
                 1,
-                37,
-                1
+                36,
+                2
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "(:+:-[:]*:/:)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "contents": "(",
+            "tag": "BUILTIN"
         }
     ],
     [
         [
             [
-                37,
-                1,
+                36,
+                2,
+                36,
+                3
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                3,
+                36,
+                4
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                4,
+                36,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                5,
+                36,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                6,
+                36,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                7,
+                36,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                8,
+                36,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                9,
+                36,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                10,
+                36,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                11,
+                36,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                12,
+                36,
+                13
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                13,
+                36,
+                14
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                36,
+                14,
                 38,
                 1
             ],
@@ -5443,17 +6133,208 @@
             [
                 54,
                 1,
+                54,
+                3
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "M",
+            "tag": "MOD"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                3,
+                54,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "N",
+            "tag": "MOD"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                5,
+                54,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "(",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                6,
+                54,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                7,
+                54,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                8,
+                54,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                9,
+                54,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                10,
+                54,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                11,
+                54,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                12,
+                54,
+                13
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                13,
+                54,
+                14
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                14,
+                54,
+                15
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                15,
+                54,
+                16
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                54,
+                16,
                 55,
                 1
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "M'N'(+:-[:]*:/)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "tag": "WHITESPACE"
         }
     ],
     [
@@ -5461,17 +6342,223 @@
             [
                 55,
                 1,
+                55,
+                3
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "M",
+            "tag": "MOD"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                3,
+                55,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "N",
+            "tag": "MOD"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                5,
+                55,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "(",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                6,
+                55,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                7,
+                55,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                8,
+                55,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                9,
+                55,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                10,
+                55,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                11,
+                55,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                12,
+                55,
+                13
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                13,
+                55,
+                14
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                14,
+                55,
+                15
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                15,
+                55,
+                16
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                16,
+                55,
+                17
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                55,
+                17,
                 56,
                 1
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "M'N'(+:-[:]*:/:)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "tag": "WHITESPACE"
         }
     ],
     [
@@ -5479,17 +6566,223 @@
             [
                 56,
                 1,
+                56,
+                3
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "M",
+            "tag": "MOD"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                3,
+                56,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "N",
+            "tag": "MOD"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                5,
+                56,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "(",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                6,
+                56,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                7,
+                56,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                8,
+                56,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                9,
+                56,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                10,
+                56,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                11,
+                56,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                12,
+                56,
+                13
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                13,
+                56,
+                14
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                14,
+                56,
+                15
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                15,
+                56,
+                16
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                16,
+                56,
+                17
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                56,
+                17,
                 57,
                 1
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "M'N'(:+:-[:]*:/)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "tag": "WHITESPACE"
         }
     ],
     [
@@ -5497,24 +6790,231 @@
             [
                 57,
                 1,
-                58,
-                1
+                57,
+                3
             ],
             "./test/golden/surface/total/names"
         ],
         {
-            "contents": {
-                "contents": "M'N'(:+:-[:]*:/:)",
-                "tag": "LineC"
-            },
-            "tag": "COMMENT"
+            "contents": "M",
+            "tag": "MOD"
         }
     ],
     [
         [
             [
-                58,
-                1,
+                57,
+                3,
+                57,
+                5
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "N",
+            "tag": "MOD"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                5,
+                57,
+                6
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "(",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                6,
+                57,
+                7
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                7,
+                57,
+                8
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "+",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                8,
+                57,
+                9
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                9,
+                57,
+                10
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "-",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                10,
+                57,
+                11
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "[",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                11,
+                57,
+                12
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                12,
+                57,
+                13
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "]",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                13,
+                57,
+                14
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "*",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                14,
+                57,
+                15
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                15,
+                57,
+                16
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": "/",
+            "tag": "OP"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                16,
+                57,
+                17
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ":",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                17,
+                57,
+                18
+            ],
+            "./test/golden/surface/total/names"
+        ],
+        {
+            "contents": ")",
+            "tag": "BUILTIN"
+        }
+    ],
+    [
+        [
+            [
+                57,
+                18,
                 59,
                 1
             ],
