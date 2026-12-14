@@ -4,7 +4,7 @@
 -- | this gives some predictability to the complicated lexical syntax, and
 -- | makes the parser afterwards relatively straightforward.
 -- |
--- | The first stage, which I call prelexing, takes care of basic lexical forms:
+-- | The first stage, basic lexing, takes care of basic lexical forms:
 -- | whitespace and comments, name-likes and operator-likes and builtins,
 -- | basically taking care of what you would use regular expressions for.
 -- |
@@ -19,17 +19,17 @@
 -- |
 -- | Eventually it will be indentation-sensitive, but that needs more research.
 {- HLINT ignore "Redundant pure" -}
-module Pudding.Surface.Lexer ( module Pudding.Surface.Lexer, module Pudding.Types.Stack ) where
+module Pudding.Surface.Lexer ( module Pudding.Surface.Lexer, module Pudding.Types.Base ) where
 
 import Prelude hiding (lex)
 import Control.Applicative (many, (<|>), empty, asum, Alternative (some))
 import Data.Foldable (fold, traverse_)
-import Data.Functor (void, (<&>), ($>))
+import Data.Functor (void, (<&>))
 import Data.Function ((&))
 import Data.List (unsnoc)
 import qualified Data.Text as T
 import Data.Text (Text)
-import Pudding.Core.Types ()
+import Pudding.Types.Base (VariableDB(..), Plicit(..))
 import qualified Text.Parsec as P
 import qualified Data.Set as Set
 import GHC.Unicode (isAlpha, isAlphaNum, generalCategory, GeneralCategory (..))
@@ -46,7 +46,6 @@ import Prettyprinter.Util (reflow)
 import qualified Data.Aeson as AE
 import Pudding.Types.Parser (SourceSpan (SourceSpan, spanEnd))
 import Control.Monad (join)
-import Pudding.Types.Stack (VariableDB(..))
 import Data.Bifunctor (Bifunctor(first))
 
 instance NFData P.SourcePos where
@@ -55,8 +54,8 @@ instance NFData P.SourcePos where
 demo :: IO ()
 demo = do
   line <- TIO.getLine
-  let prelexed = runIdentity (P.runPT (prelex <* P.eof) WHITESPACE "<input>" line)
-  case prelexed of
+  let lexed = runIdentity (P.runPT (lex <* P.eof) WHITESPACE "<input>" line)
+  case lexed of
     Left err -> TIO.putStrLn $ T.pack $ show err
     Right r -> do
       TIO.putStrLn $ T.pack $ show r
@@ -72,43 +71,43 @@ infixr 3 /|\
 (/|\) = liftA2 (,)
 
 
-simpleParse :: Relexer t -> Text -> Either Text t
+simpleParse :: Tokenizer t -> Text -> Either Text t
 simpleParse parser input = do
-  prelexed <- first (T.pack . show) $ runIdentity $
-    P.runPT (many prelex1 <* P.eof) WHITESPACE "<simple>" input
+  lexed <- first (T.pack . show) $ runIdentity $
+    P.runPT (many lex1 <* P.eof) WHITESPACE "<simple>" input
   result   <- first (T.pack . show) $ runIdentity $
-    P.runPT (parser <* P.eof) Nothing "<simple>" prelexed
+    P.runPT (parser <* P.eof) Nothing "<simple>" lexed
   pure result
 
-parse :: Relexer t -> P.SourceName -> Text -> Either Text ([LEXED], Either Text t)
+parse :: Tokenizer t -> P.SourceName -> Text -> Either Text ([LEXED], Either Text t)
 parse parser filename input = do
-  prelexed <- first (T.pack . show) $ runIdentity $
-    P.runPT (many prelex1 <* P.eof) WHITESPACE filename input
-  pure $ (prelexed,) <$> first (T.pack . show) $ runIdentity $
-    P.runPT (parser <* P.eof) Nothing filename prelexed
+  lexed <- first (T.pack . show) $ runIdentity $
+    P.runPT (many lex1 <* P.eof) WHITESPACE filename input
+  pure $ (lexed,) <$> first (T.pack . show) $ runIdentity $
+    P.runPT (parser <* P.eof) Nothing filename lexed
 
 
 -- Parsing the surface syntax is ... pretty complicated. I wanted nice pretty
 -- syntax.
 --
 -- So there will be four(?) phases:
--- - Pre-lex, where the very basic lexems are recognized: names, operators,
---   and things that could be builtins.
+-- - Lexical categorization, where the very basic lexemes are recognized: names,
+--   operators, and symbols that could be builtins.
 -- - Tokenizing, where these are grouped into tokens that the parser actually
 --   cares about. Things that are actually treated as names and operators
 --   in the source.
--- - Basic parsing, that assembles the overall structure.
--- - Advanced parsing, that resolves operator precedence and so on.
+-- - LR parsing, that assembles the overall structure.
+-- - Sentence parsing, that resolves user-defined mixfix operators and so on.
 
 
 --------------------------------------------------------------------------------
--- Data types and basics for prelexing
+-- Data types and basics for lexing
 --------------------------------------------------------------------------------
 
 -- This is a basic parsec parser, from text to basic lexemes.
 -- TODO: add better source spans and handle indentation, eventually.
 -- (megaparsec?)
-type Prelexer = P.ParsecT Text LEX Identity
+type Lexer = P.ParsecT Text LEX Identity
 
 -- | Individual reserved characters: not allowed in any operators. That is,
 -- | they are always filtered out of operators.
@@ -122,7 +121,7 @@ reserved = Set.fromList
   , '{', '}' -- (not brackets ... i think those will technically be resolved as user operators)
   ]
 
--- | Semi-reserved characters that we need to distinguish after prelexing
+-- | Semi-reserved characters that we need to distinguish after lexing
 -- | but may get coalesced back into user operators/names
 semiReserved :: Set.Set Char
 semiReserved = Set.fromList
@@ -142,7 +141,7 @@ builtins = List.nub $
   , "\\", "λ", "Π", "Σ", "\\*", "\\+", "∀"
   ] <> (syntaxTable <&> \(_, b, _) -> T.unpack b)
 
--- | A lexeme from prelexing, with its source position and lexeme data.
+-- | A lexeme from lexing, with its source position and lexeme data.
 data LEXED = LEXED !SourceSpan !LEX
   deriving (Eq, Ord, Generic, NFData, AE.ToJSON, AE.FromJSON)
 instance Show LEXED where
@@ -164,7 +163,7 @@ data Commented t = Commented ![Comment] !t ![Comment]
 -- stores interned text, integers, and lists of names ... something like that
 data Qualified t = Qualified ![Text] !t
 
--- | Basic lexeme data, as recognized during prelexing.
+-- | Basic lexeme data, as recognized during lexing.
 data LEX
   = WHITESPACE
   | COMMENT !Comment
@@ -222,8 +221,8 @@ longestOf = go Nothing
     , go running more
     ]
 
--- | During prelexing, run a parser and return the text that it matched.
-sourceOf :: Prelexer a -> Prelexer Text
+-- | During lexing, run a parser and return the text that it matched.
+sourceOf :: Lexer a -> Lexer Text
 sourceOf parser = do
   i1 <- P.getInput
   _r <- parser
@@ -232,12 +231,12 @@ sourceOf parser = do
 
 
 --------------------------------------------------------------------------------
--- Actual stuff for the prelex pass
+-- Actual stuff for the lexing pass
 --------------------------------------------------------------------------------
 
 
 -- | Parse something that looks like a name.
-nameLike :: Prelexer Text
+nameLike :: Lexer Text
 nameLike = sourceOf do
   _ <- P.satisfy isAlpha
   _ <- many $ P.satisfy \c -> isAlphaNum c ||
@@ -247,7 +246,7 @@ nameLike = sourceOf do
   pure ()
 
 -- | Parse something that looks like an operator.
-opLike :: Prelexer Text
+opLike :: Lexer Text
 opLike = sourceOf $ some do
   -- TODO: v@[+5]+2 ???
   -- P.notFollowedBy do
@@ -277,7 +276,7 @@ opLike = sourceOf $ some do
 -- | Parse something that looks like a number: a sign, a base prefix, underscores
 -- | as grouping, period as a decimal point, and an exponential suffix that is
 -- | appropriate for the base.
-numLike :: Prelexer Text
+numLike :: Lexer Text
 numLike = sourceOf do
   P.optional do
     -- Parse `3+5` as `3 + 5`
@@ -296,13 +295,13 @@ numLike = sourceOf do
     P.optional suf
 
 -- | Number signs that we will consider prefixes to a number.
-numSign :: Prelexer Char
+numSign :: Lexer Char
 numSign = P.char '+' <|> P.char '-' <|>
   P.char '±' <|> P.char '∓' <|> P.char '−' -- minus sign U+2212
     -- superscripts?
 
 -- | Number formats: decimal, hexadecimal, octal, and binary.
-numFormats :: [(String, Prelexer (), Prelexer ())]
+numFormats :: [(String, Lexer (), Lexer ())]
 numFormats =
   [ ("0x", void P.hexDigit, suffix "pP" P.digit)
   , ("0o", void P.octDigit, suffix "pP" P.digit)
@@ -313,24 +312,24 @@ numFormats =
   suffix chars dig =
     void $ P.oneOf chars <* P.many1 dig
 
--- | Turn a text stream into a stream of prelexed tokens.
-prelex :: Prelexer [LEXED]
-prelex = do
+-- | Turn a text stream into a stream of lexed tokens.
+lex :: Lexer [LEXED]
+lex = do
   before <- (`LEXED` WHITESPACE) . join SourceSpan <$> P.getPosition
-  inner <- many prelex1
+  inner <- many lex1
   after <- (`LEXED` WHITESPACE) . join SourceSpan <$> P.getPosition
   pure $ [before] <> inner <> [after]
 
-prelexWrapper :: Prelexer LEX -> Prelexer LEXED
-prelexWrapper inner = do
+lexWrapper :: Lexer LEX -> Lexer LEXED
+lexWrapper inner = do
   p1 <- P.getPosition
   t <- inner
   P.setState t
   p2 <- P.getPosition
   pure $ LEXED (SourceSpan p1 p2) t
 
-prelex1 :: Prelexer LEXED
-prelex1 = prelexWrapper $ asum
+lex1 :: Lexer LEXED
+lex1 = lexWrapper $ asum
   -- These options take priority
   [ asum
     [ WHITESPACE <$ some P.space
@@ -341,7 +340,7 @@ prelex1 = prelexWrapper $ asum
     , P.try (P.string "/'") *> do
         COMMENT . AreaC . T.pack <$> P.manyTill P.anyChar (P.try (P.string "'/"))
     -- Multi line comments (tokenized nesting)
-    , P.try (P.string "/`") *> (COMMENT . CodeC <$> prelex) <* P.try (P.string "`/")
+    , P.try (P.string "/`") *> (COMMENT . CodeC <$> lex) <* P.try (P.string "`/")
     -- P.try (P.string "'\"'")
     -- Plain strings: returns the literal source
     , P.char '"' *> do
@@ -381,11 +380,11 @@ prelex1 = prelexWrapper $ asum
 --------------------------------------------------------------------------------
 
 
--- | Relexing takes lexemes from prelexing and turns them into tokens.
+-- | Relexing takes lexemes from lexing and turns them into tokens.
 -- | Whitespace+comments and handled specially: whitespace may be consumed but
 -- | state is set so it can act again, as an assertion. Comments may be consumed
 -- | or left for someone else to consume.
-type Relexer = P.ParsecT [LEXED] (Maybe [Comment]) Identity
+type Tokenizer = P.ParsecT [LEXED] (Maybe [Comment]) Identity
 
 
 -- | A lexed token, with its position and token data.
@@ -561,19 +560,19 @@ instance Doc.Pretty OpForm where
     DistPostfix qual name -> prettyMod qual <> reflow ":" <> Doc.pretty name
 
 -- | Match a lexeme and reset the cached whitespace/comment state.
-lexeme :: forall r. (LEX -> Maybe r) -> Relexer r
+lexeme :: forall r. (LEX -> Maybe r) -> Tokenizer r
 lexeme f = P.setState Nothing *> P.tokenPrim show (\_ (LEXED pos _) _ -> spanEnd pos)
   \(LEXED _ lexed) -> f lexed
 
 -- | Match a specific value from a parser.
-is :: forall t. Eq t => t -> Relexer t -> Relexer ()
+is :: forall t. Eq t => t -> Tokenizer t -> Tokenizer ()
 is t p = P.try $ p >>= \r ->
   if r == t then pure () else empty
 
 
 -- | Required whitespace, returns comments that may have occurred and clears
 -- | them (so the next `comments` returns `mempty`).
-comments1 :: Relexer [Comment]
+comments1 :: Tokenizer [Comment]
 comments1 = P.try $ asum
   [ P.getState >>= maybe empty pure
   , catMaybes <$> some do
@@ -581,12 +580,12 @@ comments1 = P.try $ asum
   ] <* P.setState (Just mempty)
 
 -- | Optional whitespace.
-comments :: Relexer [Comment]
+comments :: Tokenizer [Comment]
 comments = comments1 <|> mempty
 
 -- | Required whitespace. Leaves comments in state for the next `comments`.
 -- | (They may never be read, that is okay.)
-spaces1 :: Relexer ()
+spaces1 :: Tokenizer ()
 spaces1 = P.try $ asum
   [ P.getState >>= maybe empty (pure . const ())
   , do
@@ -596,33 +595,33 @@ spaces1 = P.try $ asum
   ]
 
 -- | Required whitespace on both sides of the given parser.
-spaced :: Relexer t -> Relexer t
+spaced :: Tokenizer t -> Tokenizer t
 spaced p = spaces1 *> p <* spaces1
 
 -- | Optional whitespace.
-spaces :: Relexer Bool
+spaces :: Tokenizer Bool
 spaces = True <$ spaces1 <|> pure False
 
 -- | Assert there is no whitespace, no comments.
 -- | TODO: maybe multiline comments can be used?
-nospace :: Relexer ()
+nospace :: Tokenizer ()
 nospace = P.notFollowedBy spaces1
 
 
-pWHITESPACE :: Relexer ()
+pWHITESPACE :: Tokenizer ()
 pWHITESPACE = lexeme \case
   WHITESPACE -> pure ()
   _ -> empty
-pCOMMENT :: Relexer Comment
+pCOMMENT :: Tokenizer Comment
 pCOMMENT = lexeme \case
   COMMENT v -> pure v
   _ -> empty
-pBUILTIN :: Relexer Text
+pBUILTIN :: Tokenizer Text
 pBUILTIN = lexeme \case
   BUILTIN v -> pure v
   _ -> empty
 -- Consolidate underscores into a name
-pNAME :: Relexer Text
+pNAME :: Tokenizer Text
 pNAME = do
   pre <- many $ "_" <$ pB "_"
   body <- lexeme \case
@@ -630,7 +629,7 @@ pNAME = do
     _ -> empty
   pure $ fold pre <> body
 -- Incorporate direct brackets, like `-[+]-`
-pOP :: Relexer Text
+pOP :: Tokenizer Text
 pOP = P.try $ asum
   [ fold
     [ lexeme \case
@@ -642,45 +641,50 @@ pOP = P.try $ asum
   ]
   where
   -- operand wrapped in brackets
-  brOP = ("[" <$ pB "[") <> pOP <> (pB "]" $> "]")
-pMOD :: Relexer Text
+  brOP = bB "[" <> pOP <> bB "]"
+pMOD :: Tokenizer Text
 pMOD = lexeme \case
   MOD v -> pure v
   _ -> empty
-pNUM :: Relexer Text
+pNUM :: Tokenizer Text
 pNUM = lexeme \case
   NUM v -> pure v
   _ -> empty
-pSTR :: Relexer Text
+pSTR :: Tokenizer Text
 pSTR = lexeme \case
   STR v -> pure v
   _ -> empty
-pUNKNOWN :: Relexer Char
+pUNKNOWN :: Tokenizer Char
 pUNKNOWN = lexeme \case
   UNKNOWN v -> pure v
   _ -> empty
 
 
 -- | Match a specific builtin.
-pB :: Text -> Relexer ()
+pB :: Text -> Tokenizer ()
 pB t = pBUILTIN & is t
 
-pBs :: [Text] -> Relexer ()
+-- | Match a sequence of builtins.
+pBs :: [Text] -> Tokenizer ()
 pBs = P.try . traverse_ pB
 
-parens :: forall t. Relexer t -> Relexer t
+-- | Match a specific builtin and return its text for convenience.
+bB :: Text -> Tokenizer Text
+bB t = t <$ pB t
+
+parens :: forall t. Tokenizer t -> Tokenizer t
 parens inner = pB "(" *> spaces *> inner <* spaces <* pB ")"
 
-braces :: forall t. Relexer t -> Relexer t
+braces :: forall t. Tokenizer t -> Tokenizer t
 braces inner = pB "{" *> spaces *> inner <* spaces <* pB "}"
 
-qualifier :: Relexer [Text]
+qualifier :: Tokenizer [Text]
 qualifier = many pMOD
 
 
 -- Table of operators/syntax to recognize. Note that
 -- `SPlaceholder` is deliberately omitted.
-syntaxTable :: [(Syntax, Text, Relexer () -> Relexer ())]
+syntaxTable :: [(Syntax, Text, Tokenizer () -> Tokenizer ())]
 syntaxTable =
   [ (SComma, ",", id)
   , (SDisj, "|", id)
@@ -704,11 +708,11 @@ syntaxTable =
 
 
 
--- | Transform the prelexed stream to proper tokens.
-tokenize :: Relexer [Token]
+-- | Transform the lexed stream to proper tokens.
+tokenize :: Tokenizer [Token]
 tokenize = spaces *> many (tokenize1 <* spaces)
 
-tokenizeWrapper :: Relexer Tok -> Relexer Token
+tokenizeWrapper :: Tokenizer Tok -> Tokenizer Token
 tokenizeWrapper inner = do
   p1 <- P.getPosition
   t <- inner
@@ -716,7 +720,7 @@ tokenizeWrapper inner = do
   pure $ Token (SourceSpan p1 p2) t
 
 -- And that is where it is at, currently!
-tokenize1 :: Relexer Token
+tokenize1 :: Tokenizer Token
 tokenize1 = tokenizeWrapper $ asum
   -- All the bits and bobs of syntax that stand on their own
   [ Syntax <$> asum do
@@ -732,7 +736,7 @@ tokenize1 = tokenizeWrapper $ asum
         (pB "[" *> tokenize <* pB "]")
     -- Bracketed operators
     , reBracketed <$> qualifier <*> (pOP <|> mempty) <*>
-        some1 ((("[" <$ pB "[") /|\ tokenize /|\ (pB "]" $> "]")) /|\ (pOP <|> mempty))
+        some1 ((bB "[" /|\ tokenize /|\ bB "]") /|\ (pOP <|> mempty))
     -- Variable names, qualified or with index/level (but not both)
     , uncurry VariableName <$> anyVariableName
     -- Plain operators and distfix operators
@@ -781,7 +785,7 @@ tokenize1 = tokenizeWrapper $ asum
 parseVariable :: Text -> Either Text (Maybe NameForm, VariableDB)
 parseVariable = simpleParse anyVariableName
 
-anyVariableName :: Relexer (Maybe NameForm, VariableDB)
+anyVariableName :: Tokenizer (Maybe NameForm, VariableDB)
 anyVariableName = asum
   -- A variable, including a bare name and `x@^0`/`x@_0` index/level notation
   [ (,) . Just
@@ -803,7 +807,7 @@ anyVariableName = asum
 parseOperator :: Text -> Either Text OpForm
 parseOperator = simpleParse anyOperator
 
-anyOperator :: Relexer OpForm
+anyOperator :: Tokenizer OpForm
 anyOperator = longestOf
   [ PlainOp <$> qualifier <*> pOP
   , DistPrefix  <$>                       qualifier  <*> (pNAME <* pB ":" <* spaces1)
@@ -819,7 +823,7 @@ parseNameForm :: Text -> Either Text NameForm
 parseNameForm = simpleParse do
   (qualifier <|> pure []) >>= anyNameForm
 
-anyNameForm :: [Text] -> Relexer NameForm
+anyNameForm :: [Text] -> Tokenizer NameForm
 anyNameForm qual = longestOf
   -- Plain names (single identifiers)
   [ PlainName qual <$> pNAME
@@ -837,12 +841,12 @@ anyNameForm qual = longestOf
   ]
   where
   phrase :: forall t r. Semigroup t =>
-    Relexer () -> Relexer t -> Relexer (Maybe (t, t)) -> Bool ->
-    (Maybe t -> [t] -> Maybe t -> r) -> Relexer r
+    Tokenizer () -> Tokenizer t -> Tokenizer (Maybe (t, t)) -> Bool ->
+    (Maybe t -> [t] -> Maybe t -> r) -> Tokenizer r
   phrase sep item biitem singletonAllowed ast = do
     (hasPre, pre) <- (False, Nothing) <$ sep <|> (True,) <$> biitem <|> pure (True, Nothing)
     let
-      items :: Relexer (Bool, [t])
+      items :: Tokenizer (Bool, [t])
       items = do
         it <- item
         asum
@@ -874,7 +878,7 @@ anyNameForm qual = longestOf
   assemble :: forall t r.
     (Maybe t -> [t] -> Maybe t -> r) ->
     Bool -> [t] -> Bool ->
-    Relexer r
+    Tokenizer r
   assemble ast hasPre ops0 hasPost = do
     let (pre, ops1) =
           case ops0 of
@@ -890,7 +894,7 @@ anyNameForm qual = longestOf
               (Nothing, ops1)
     pure $! ast pre ops post
 
-compoundName :: Relexer (NonEmpty Text)
+compoundName :: Tokenizer (NonEmpty Text)
 compoundName = do
   let
     part = asum

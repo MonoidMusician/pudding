@@ -29,7 +29,7 @@ import Control.Monad.State.Strict (StateT (runStateT), gets, modify', MonadIO (l
 import Pudding.Core.Types (GlobalInfo(..), Term(..), GlobalDefn (GlobalDefn), GlobalTerm (GlobalTerm), Binder (BVar, BUnused, BMulti, BFresh, BPair), ScopedTerm (Scoped), Eval(..), Neutral (Neutral), NeutFocus (NVar, NGlobal), ULevel (ULevel), Ctx (Ctx), GlobalTypeInfo (GlobalTypeInfo), Closure (Closure, ConstClosure), ConstructorInfo (ConstructorInfo), Globals (globalDefns), arityOfTerm, RequestSubsumption (IdentitySubsumption, GenerateSubsumption), UnifyDir (RSubsumesL, Invariant), UnifyMode (UnifyMode), Unifying (Unifying), addGlobal, freshGlobals, pattern ENeutral, pattern ENeutralVar, pattern ENeutralHole)
 import Control.Monad.Trans.Reader (ReaderT (runReaderT))
 import Data.IORef (IORef)
-import Pudding.Surface.Parser (Decl(..), CST(..), CBinder, CBinderGroup, RawAttribute (RawAttribute), Attributes (aNormalize, Attributes))
+import Pudding.Surface.Types (Decl(..), CST(..), CBinder, CBinderGroup, RawAttribute (RawAttribute), Attributes (aNormalize, Attributes))
 import Data.Foldable (foldlM, for_)
 import Data.Functor.Compose (Compose (Compose))
 import Control.Monad.Reader.Class (MonadReader (local), asks)
@@ -52,7 +52,7 @@ import qualified Pudding.Types.Monads as M
 import Data.Pair (Pair(..))
 import Pudding.Types.Monads.Prover (Prover (Prover), runProverMonad, ProverS (proofGlobals, uvState, uvConstraints))
 import Pudding.Types.Config (Field(dflt))
-import Pudding.Types.Monads.Cont1T (Cont1T, adaptCont1, runCont1pT, evalCont1pT, localizeCont1)
+import Control.Monad.Trans.Cont1T (Cont1T, adaptCont1, runCont1pT, evalCont1pT, localizeCont1)
 import Pudding.Core.Boot (typeAuxDefns)
 import Data.Generics.Constructor (ctorName)
 import qualified Data.IntMap.Strict as IntMap

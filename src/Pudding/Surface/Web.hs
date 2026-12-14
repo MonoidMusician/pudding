@@ -24,7 +24,7 @@ import qualified Data.Aeson as AE
 import GHC.Generics (Generic)
 import qualified Text.Parsec as Parsec
 import Data.Maybe (fromMaybe)
-import Pudding.Surface.Parser (CST, Decl(..))
+import Pudding.Surface.Types (CST, Decl(..))
 import Data.Function ((&))
 import Data.Functor ((<&>), void)
 import qualified Data.Show.Reshow as RS
@@ -109,12 +109,12 @@ catching stageName inner = do
 
 
 stage1Fail :: Parsec.ParseError -> (Text, Stage)
-stage1Fail err = ("prelex", StageFail
+stage1Fail err = ("lex", StageFail
   { stageError = plain (T.pack (show err))
   , stageDetails = Nothing
   })
 stage1Success :: [LEXED] -> (Text, Stage)
-stage1Success lexemes = ("prelex", StageSuccess
+stage1Success lexemes = ("lex", StageSuccess
   { stageContent =
     (reshown lexemes)
     { json = AE.toJSON lexemes }
@@ -295,8 +295,8 @@ startSurfaceProcess ::
   ([LEXED] -> [Token] -> CST -> IO Stages) ->
   String -> T.Text -> IO Stages
 startSurfaceProcess onDecls onExpr filename contents = do
-  let prelexed = runIdentity (P.runPT (prelex <* P.eof) WHITESPACE filename contents)
-  catching "prelex" case prelexed of
+  let lexed = runIdentity (P.runPT (lex <* P.eof) WHITESPACE filename contents)
+  catching "lex" case lexed of
     Left err -> pure [stage1Fail err]
     Right lexemes -> (stage1Success lexemes :) <$> do
       let tokenized = runIdentity (P.runPT (tokenize <* P.eof) Nothing filename lexemes)
@@ -358,7 +358,7 @@ saveTestIn iodir contents selection = do
 deleteTest :: FilePath -> IO ()
 deleteTest iodir = do
   _ <- tryError $ Dir.removeFile (iodir </> "input.pudding")
-  for_ ["prelex", "tokenize", "parse", "elab", "delab"] \stage -> do
+  for_ ["lex", "tokenize", "parse", "elab", "delab"] \stage -> do
     for_ ["txt", "json"] \ext -> do
       tryError $ Dir.removeFile (iodir </> stage <> "." <> ext)
   _ <- tryError $ Dir.removeDirectory iodir

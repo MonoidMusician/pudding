@@ -16,8 +16,8 @@ import FileTest (plumTest)
 main :: IO ()
 main = do
   r <- runSuites "Pudding"
-    [surfaceTest]
-    -- [unitTests, coreParserTest, surfaceTest, evalTest, solverUnitTest, solverTest, plumTest]
+    -- [surfaceTest]
+    [unitTests, coreParserTest, surfaceTest, evalTest, solverUnitTest, solverTest, plumTest]
   let summary = summarize r
   putStrLn $ show (passed summary) ++ " tests passed"
   putStrLn $ show (failed summary) ++ " tests failed"

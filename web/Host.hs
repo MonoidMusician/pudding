@@ -54,7 +54,7 @@ main = do
   asdf <- SW.findTests goldenTests
   print asdf
   -- (All succeeded, results, commit) <- SW.runTest "./test/golden/surface/syntax"
-  -- join $ commit (Set.fromList ["prelex.txt", "prelex.json"])
+  -- join $ commit (Set.fromList ["lex.txt", "lex.json"])
   -- TIO.putStrLn $ reshowAs Ansi results
 
   Scotty.scottyOpts (getOpts port) do

@@ -3,7 +3,7 @@
 module UnitTest where
 
 import Testing
-import Pudding.Types.Monads.Cont1T
+import Control.Monad.Trans.Cont1T
 import Pudding.Core.Types (Stack, pattern (:>), pattern Nil)
 import Control.Monad.Trans.Class (MonadTrans(lift))
 import Data.Foldable (fold, Foldable (toList))
@@ -22,7 +22,7 @@ import qualified Hedgehog.Internal.Report as HG.Report
 import qualified Hedgehog.Internal.Runner as HG.Runner
 import qualified Hedgehog.Internal.Seed as HG.Seed
 import qualified Hedgehog.Internal.Tree as HG.Tree
-import Pudding.Surface.Operators (PrioOpts (PrioOpts), ConvPrio (ConvPrio))
+import Control.Monad.Priority (PrioOpts(..), ConvPrio(..))
 import Control.Monad.IO.Class (MonadIO(liftIO))
 import Control.Monad (join)
 import Data.Coerce (coerce)

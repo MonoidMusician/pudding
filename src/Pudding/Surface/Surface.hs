@@ -23,9 +23,9 @@ import qualified Pudding.Types.Monads as M
 
 surfaceToCore :: String -> T.Text -> IO (Either T.Text T.Text)
 surfaceToCore filename contents = do
-  let prelexed = runIdentity (P.runPT (prelex <* P.eof) WHITESPACE filename contents)
+  let lexed = runIdentity (P.runPT (lex <* P.eof) WHITESPACE filename contents)
   catch
-    case prelexed of
+    case lexed of
       Left err -> pure $ Left $ T.pack $ show err
       Right r -> do
         -- TIO.putStrLn $ reshow r
@@ -55,9 +55,9 @@ demo = do
 demoFile :: String -> IO ()
 demoFile filename = do
   contents <- TIO.readFile filename
-  let prelexed = runIdentity (P.runPT (prelex <* P.eof) WHITESPACE filename contents)
+  let lexed = runIdentity (P.runPT (lex <* P.eof) WHITESPACE filename contents)
   catch
-    case prelexed of
+    case lexed of
       Left err -> TIO.putStrLn $ T.pack $ show err
       Right r -> do
         -- TIO.putStrLn $ reshow r
@@ -90,9 +90,9 @@ demoREPL :: IO ()
 demoREPL = do
   TIO.putStrLn ""
   line <- TIO.getLine
-  let prelexed = runIdentity (P.runPT (prelex <* P.eof) WHITESPACE "<input>" line)
+  let lexed = runIdentity (P.runPT (lex <* P.eof) WHITESPACE "<input>" line)
   catch
-    case prelexed of
+    case lexed of
       Left err -> TIO.putStrLn $ T.pack $ show err
       Right r -> do
         TIO.putStrLn $ reshow r

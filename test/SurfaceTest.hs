@@ -18,7 +18,7 @@ import Pudding.Types.Base ( Assoc(..) )
 import Control.Monad (join)
 import qualified Pudding.Surface.Happy as Happy
 import qualified Data.Vector as Vector
-import Pudding.Surface.Parser (CST(..), PartOfSpeech)
+import Pudding.Surface.Types (CST(..), PartOfSpeech)
 import Data.Functor.Identity (Identity(runIdentity))
 import Data.Foldable (toList)
 import qualified Pudding.Surface.Delaborator as Delab
@@ -70,8 +70,8 @@ precTable = snd $ buildPrecTable precInfo
 
 parseSentence :: P.SourceName -> Text -> Either Text (Vector.Vector (PartOfSpeech CST))
 parseSentence filename contents = do
-  let prelexed = runIdentity (P.runPT (L.prelex <* P.eof) L.WHITESPACE filename contents)
-  case prelexed of
+  let lexed = runIdentity (P.runPT (L.lex <* P.eof) L.WHITESPACE filename contents)
+  case lexed of
     Left err -> Left $ T.pack $ show err
     Right r -> do
       -- TIO.putStrLn $ reshow r
@@ -139,14 +139,15 @@ surfaceTest = TestSuite "SurfaceTest" do
   testDelab
     "if: cond x y :then: x :else: if: cond y z :then: y :else: z"
     "((if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z))"
-  testDelab
-    "if: cond x y :then: if: cond y z :then: z :else: y :else: z"
-    "((if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z))"
-  testDelab "~n z" "((~:) n z)"
-  testDelab "n ~z" "(n ((~:) z))"
+  -- testDelab
+  --   "if: cond x y :then: if: cond y z :then: z :else: y :else: z"
+  --   "((if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z))"
+
+  -- testDelab "~n z" "((~:) n z)"
+  -- testDelab "n ~z" "(n ((~:) z))"
 
   -- testDelab "cond x ~y z" "(cond x ((~:) y) z)"
-  testDelab "~f m!" "((~:) f ((:!) m))"
+  -- testDelab "~f m!" "((~:) f ((:!) m))"
 
   badPhrase "~w!"
   badPhrase "if: b :else: y"

@@ -1,4 +1,5 @@
 {-# LANGUAGE AllowAmbiguousTypes, UndecidableInstances, DefaultSignatures, ImpredicativeTypes #-}
+{-# OPTIONS_GHC -Wno-unrecognised-pragmas #-}
 {-# HLINT ignore "Eta reduce" #-}
 module Pudding.Types.Monads where
 
@@ -23,7 +24,7 @@ import qualified Control.Monad.Trans.State.Strict as StateT
 import Data.Tuple (swap)
 import qualified Control.Monad.Trans.Except as ExceptT
 import Control.Monad.Trans.Cont (ContT, mapContT)
-import Pudding.Types.Monads.Cont1T (Cont1T (Cont1T), mapCont1T, runCont1pT, adaptCont1)
+import Control.Monad.Trans.Cont1T (Cont1T(..), mapCont1T, runCont1pT, adaptCont1)
 import Pudding.Types.Monads.Errors (ProverE)
 import qualified Pudding.Core.Printer as Printer
 import Pudding.Types.Monads.Types (AfterSolve, UVReeval)

@@ -7,7 +7,7 @@ module Pudding.Core.Unify where
 
 import Control.Arrow (Arrow(first))
 import Control.DeepSeq (NFData)
-import Control.Lens (view, Bifunctor (bimap))
+import Control.Lens (view)
 import Control.Monad ((<=<), when)
 import Control.Monad.Reader.Class (ask, MonadReader (local))
 import Control.Monad.Trans.Class (lift)
@@ -22,7 +22,7 @@ import Data.Maybe (fromMaybe)
 import Data.Pair (Pair(..), pattern Pair)
 import Data.Semialign.Indexed (SemialignWithIndex (ialignWith))
 import Data.These (These(..))
-import Data.Void (Void, absurd)
+import Data.Void (Void)
 import GHC.Generics (Generic)
 import GHC.StableName (StableName)
 import GHC.Stack (HasCallStack)
@@ -36,7 +36,8 @@ import qualified Data.Map as Map
 import qualified Data.Vector as Vector
 import qualified Pudding.Types.Monads as M
 import qualified Pudding.Types.Stack as Stack
-import Pudding.Types.Monads.Cont1T (Cont1T, adaptCont1, runCont1pT)
+import Control.Monad.Trans.Cont1T (Cont1T, adaptCont1, runCont1pT)
+import Control.Monad.Difficulty (Difficulty(..), SynChk(..), calculable, byDifficulty)
 import Control.Monad.Error.Class (MonadError(catchError, throwError))
 import Pudding.Types.Monads.Errors (ProverE(ProverE))
 import qualified Pudding.Core.Eval as E
@@ -903,61 +904,14 @@ canSolvePattern (ENeutralHole _ which locals spine@Nil) = do
     _ -> pure Nothing
 canSolvePattern _ = pure Nothing
 
-data Difficulty e t = Now t | Later (Difficulty e t) | Shorted e
-  deriving (Functor)
-data Mode t r = Confirm t r | Generate (t -> r)
-  deriving (Functor)
-
-asNeeded :: Difficulty Void t -> t
-asNeeded (Now t) = t
-asNeeded (Later t) = asNeeded t
-asNeeded (Shorted e) = absurd e
-
-calculable :: Difficulty e t -> Either e t
-calculable (Shorted e) = Left e
-calculable (Now t) = Right t
-calculable (Later t) = calculable t
-
-type ScanningFor e t = Mode t (Maybe t) -> Difficulty e (Maybe t)
-
-byDifficulty :: [ScanningFor e Level] -> ScanningFor e Level
-byDifficulty = go []
-  where
-  go []  [] (Confirm _ r) = Now r
-  go []  [] (Generate _) = Now Nothing
-  go acc [] m = byDifficulty (List.reverse acc) m
-  go acc (hd : tl) m = case hd m of
-    Shorted e -> Shorted e
-    Now Nothing -> go acc tl m
-    Now (Just t) -> go acc tl case m of
-      Confirm _ _ -> m
-      Generate k -> Confirm t (k t)
-    Later deferred -> go (const deferred : acc) tl m
-
-instance Applicative (Difficulty e) where
-  pure = Now
-
-  liftA2 f ml mr = case ml of
-    Shorted e -> Shorted e
-    Now l -> f l <$> mr
-    Later l -> case mr of
-      Shorted e -> Shorted e
-      Now r -> Later (l <&> (`f` r))
-      Later r -> Later (liftA2 f l r)
-
-instance Bifunctor Difficulty where
-  bimap f _ (Shorted e) = Shorted (f e)
-  bimap _ g (Now t) = Now (g t)
-  bimap f g (Later t) = Later (bimap f g t)
-
 findNeutral :: Eval -> Difficulty () (Maybe Level)
 findNeutral val = recognizeNeutral val (Generate Just)
 
-scanFound :: Eq t => t -> Mode t (Maybe r) -> Difficulty () (Maybe r)
+scanFound :: Eq t => t -> SynChk t (Maybe r) -> Difficulty () (Maybe r)
 scanFound t0 (Confirm t1 r) = if t0 == t1 then Now r else Shorted ()
 scanFound t0 (Generate k)   = Now $ k t0
 
-recognizeNeutral :: Eval -> Mode Level (Maybe Level) -> Difficulty () (Maybe Level)
+recognizeNeutral :: Eval -> SynChk Level (Maybe Level) -> Difficulty () (Maybe Level)
 -- TODO: splice and lift
 recognizeNeutral (ENeutralVar _ lvl Nil) = scanFound lvl
 recognizeNeutral (EDeferred (Deferred _ _ _ _ val)) = Later . recognizeNeutral val

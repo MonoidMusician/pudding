@@ -1,3 +1,5 @@
+-- | This module is responsible for turning user-defined mixfix and distfix
+-- | operators into disambiguated forms.
 {-# LANGUAGE RecordWildCards, PartialTypeSignatures #-}
 module Pudding.Surface.Operators
   ( module Pudding.Surface.Operators
@@ -6,7 +8,7 @@ module Pudding.Surface.Operators
 
 import Prelude
 
-import Pudding.Surface.Parser (CST(..), PartOfSpeech(..), cSentence)
+import Pudding.Surface.Types (CST(..), PartOfSpeech(..), cSentence)
 import Pudding.Types.Base (Plicit(..), Fresh (Fresh), type (@::), Assoc(..), Fixity(..))
 import Data.List.NonEmpty (NonEmpty((:|)))
 import Data.Map (Map)
@@ -15,9 +17,10 @@ import qualified Data.Map as Map
 import qualified Pudding.Surface.Lexer as L
 import Pudding.Semantics.Universes.Consistency ( PartialComparison(..), Lattice, Solver, lattice )
 import qualified Pudding.Semantics.Universes.Consistency as Solver
+import Pudding.Semantics.Universes.PBounds
 import Data.Set (Set)
 import qualified Data.Set as Set
-import Data.Function ((&), on)
+import Data.Function ((&))
 import Data.Functor ((<&>))
 import Data.Foldable as TF
 import Data.Vector (Vector)
@@ -25,7 +28,6 @@ import Data.Maybe (fromMaybe, mapMaybe, isNothing)
 import qualified Data.Vector as Vector
 import Control.Monad (join, guard, when)
 import qualified Data.List.NonEmpty as NonEmpty
-import Data.Coerce (coerce)
 import Control.Monad.State.Class (get, put)
 import Control.Monad.Trans.State.Strict (StateT, evalStateT, modify', execState, evalState)
 import Control.Monad.Trans (lift)
@@ -48,236 +50,12 @@ import Data.Conserve (Conserve(Conserved, Altered), ConserveT (ConserveT), runCo
 import Control.Comonad (Comonad(extract))
 import Pudding.Surface.DSLs (PrecedenceDSL(..), PrecDesc(..), expandPrecedence)
 import qualified Pudding.Surface.DSLs as ReExports (PrecedenceDSL(..), PrecDesc(..))
+import Control.Monad.Priority
 
-
--- Prioritized options
-newtype PrioOpts t = PrioOpts [NonEmpty t]
-  deriving (Functor)
--- Convolved priority
-newtype ConvPrio t = ConvPrio [NonEmpty t]
-  deriving (Functor)
-
-instance Show t => Show (PrioOpts t) where
-  show (PrioOpts levels) = "PrioOpts (" <> List.intercalate " >> " levels' <> ")"
-    where
-    levels' = show . toList <$> levels
-
-instance Show t => Show (ConvPrio t) where
-  show (ConvPrio levels) = "ConvPrio (" <> List.intercalate " >> " levels' <> ")"
-    where
-    levels' = show . toList <$> levels
-
-instance Ord t => Eq (PrioOpts t) where x == y = compare x y == EQ
-instance Ord t => Eq (ConvPrio t) where x == y = compare x y == EQ
-
-deriving instance Ord t => Ord (PrioOpts t)
--- instance Ord t => Ord (PrioOpts t) where
---   compare = compare `on` (fmap (Set.fromList . toList) . runPrioOpts)
-instance Ord t => Ord (ConvPrio t) where
-  compare = compare `on` (fmap (Set.fromList . toList) . runConvPrio)
-
-
--- the head has total priority over the tail
-mkPrios :: [PrioOpts t] -> PrioOpts t
-mkPrios prios = PrioOpts $ prios >>= runPrioOpts
-
--- zip by priority
-mkOpts :: [PrioOpts t] -> PrioOpts t
-mkOpts = PrioOpts . go . fmap runPrioOpts
-  where
-  go :: [[NonEmpty t]] -> [NonEmpty t]
-  go [] = []
-  go opts =
-    let
-      -- gather the highest priority and the remaining priorities
-      -- of each option (dropping if empty)
-      (levelOpts, opts') = unzip $ mapMaybe List.uncons $ opts
-      -- flatten the gathered options
-      level = join <$> NonEmpty.nonEmpty levelOpts
-    in maybe id (:) level $ go opts'
 
 might :: forall f t. Alternative f => Maybe t -> f t
 might Nothing = empty
 might (Just t) = pure t
-
-knockouts :: forall t s.
-  -- "transitively" @:: Bool ->
-  "summarize" @:: (t -> s) ->
-  ("wins" @:: (t, s) -> "loses" @:: (t, s) -> Bool) ->
-  PrioOpts t -> PrioOpts t
-knockouts summ cmp = PrioOpts . fmap (knockout summ cmp) . runPrioOpts
-
-knockout :: forall t s.
-  -- "transitively" @:: Bool ->
-  "summarize" @:: (t -> s) ->
-  ("wins" @:: (t, s) -> "loses" @:: (t, s) -> Bool) ->
-  NonEmpty t -> NonEmpty t
-knockout summ cmp = fmap fst . knockknock . fmap \t -> (t, summ t)
-  where
-  knockknock :: NonEmpty (t, s) -> NonEmpty (t, s)
-  knockknock single@(_ :| []) = single
-  knockknock (hd :| tl@(tlhd : tltl)) =
-    if any (`cmp` hd) tl
-      then knockknock (tlhd :| tltl)
-      else hd :| knock (List.filter (not . cmp hd) tl)
-  knock :: [(t, s)] -> [(t, s)]
-  knock [] = []
-  knock single@[_] = single
-  knock (hd : tl) = toList $ knockknock (hd :| tl)
-
-knockout_ :: forall t s.
-  -- "transitively" @:: Bool ->
-  "summarize" @:: (t -> s) ->
-  ("wins" @:: (t, s) -> "loses" @:: (t, s) -> Bool) ->
-  [t] -> [t]
-knockout_ _ _ [] = []
-knockout_ summ cmp (t : ts) = toList $ knockout summ cmp (t :| ts)
-
-
--- Get the top priority options
-topPriority :: PrioOpts t -> [t]
-topPriority (PrioOpts (topLevel : _)) = toList topLevel
-topPriority _ = []
-
-runPrioOpts :: PrioOpts t -> [NonEmpty t]
-runPrioOpts = coerce
-
-runConvPrio :: ConvPrio t -> [NonEmpty t]
-runConvPrio = coerce
-
-
--- Lexicographic priority: prefer the first priority on the left
-instance Applicative PrioOpts where
-  pure = PrioOpts . pure . pure
-  liftA2 f xs ys = do
-    x <- xs
-    f x <$> ys
-instance Monad PrioOpts where
-  (>>=) :: forall i o. PrioOpts i -> (i -> PrioOpts o) -> PrioOpts o
-  (PrioOpts levels) >>= f = PrioOpts do
-    options <- levels
-    -- Each option at this level gives rise to their own priority computation,
-    -- which are given equally weighted priority (not lexicographic!), with the
-    -- ordinary ordering of options also kept.
-    runPrioOpts $ mkOpts $ toList $ f <$> options
-instance Alternative PrioOpts where
-  empty = mkOpts []
-  x <|> y = mkOpts [x, y]
-
--- Convolved priority: weight all priorities in a computation equally
-instance Applicative ConvPrio where
-  pure = ConvPrio . pure . pure
-
-  liftA2 f (ConvPrio xss) (ConvPrio yss) =
-    convolve (liftA2 f) (Vector.fromList xss) (Vector.fromList yss)
-
--- f (xs ! i) (ys ! j) \subseteq (convolve f xs ys) ! (i + j)
-convolve :: (x -> y -> NonEmpty z) -> Vector x -> Vector y -> ConvPrio z
-convolve _ xs ys | null xs || null ys = ConvPrio []
-convolve f xs ys = ConvPrio $ [0 .. (length xs + length ys - 2)] <&>
-  NonEmpty.fromList . \s -> do
-    let lower = max 0 (s - (length ys - 1))
-    let upper = min s (length xs - 1)
-    i <- [lower .. upper]
-    j <- [s - i]
-    -- i + j == s
-    toList $ f (xs Vector.! i) (ys Vector.! j)
-
-convolves ::
-  ("items" @:: Vector x -> "options" @:: NonEmpty y) ->
-  ("items" @:: Vector) (("prios" @:: Vector) x) ->
-  "prios" @:: ["options" @:: NonEmpty y]
-convolves _ tss | any null tss = []
-convolves f tss = do
-  -- sum of lengths
-  let lengths = TF.sum (length <$> tss)
-  -- maximum sum of indices
-  let maxsum = lengths - length tss
-  total <- [0 .. maxsum]
-  pure do
-    ixes <- (total, maxsum) & evalStateT do
-      tss & Vector.imapM \_ ts -> do
-        -- desired sum, maximum sum that can be produced
-        (ds, ms) <- get
-        let
-          -- maximal index for this item
-          !ms0 = length ts - 1
-          -- maximum sum the *tail* can produce
-          !ms' = ms - ms0
-          -- minimum value for `j`
-          !lower = max 0 (ds - ms')
-          -- maximum value for `j`
-          !upper = min ds ms0
-        !j <- lift $ NonEmpty.fromList [lower .. upper]
-        let !ds' = ds - j
-        put (ds', ms')
-        pure j
-    f (Vector.zipWith (Vector.!) tss ixes)
-
-
-
-
-
--- Minimal and maximal elements for a subset of a poset.
-type PBounds prec = ("lower" @:: Set prec, "upper" @:: Set prec)
-type FBounds = PBounds Fresh
-type LBounds = PBounds Lattice
-
-pbound :: prec -> PBounds prec
-pbound p = (Set.singleton p, Set.singleton p)
-
-pbounds :: Ord prec => (prec -> prec -> PartialComparison) -> PBounds prec -> PBounds prec -> PBounds prec
-pbounds cmp (lowerL, upperL) (lowerR, upperR) = (lowerU, upperU)
-  where
-  lowerU = trim (Set.union lowerL lowerR) \o s -> cmp o s == PosetLE
-  upperU = trim (Set.union upperL upperR) \o s -> cmp o s == PosetGE
-
-  trim es p = es & Set.filter \e0 ->
-    es & TF.any \e1 -> p e1 e0
-
-lbounds :: LBounds -> LBounds -> LBounds
-lbounds = pbounds lattice
-
-
-lble :: LBounds -> LBounds -> Bool
-lble (_, upper) (lower, _) =
-  upper & TF.all \b0 ->
-  lower & TF.all \b1 ->
-    lattice b0 b1 == PosetLE
-
-lbcmp :: LBounds -> LBounds -> PartialComparison
-lbcmp x y = case (lble x y, lble y x) of
-  (True, True)   -> PosetEQ -- ??
-  (False, False) -> PosetUN -- ??
-  (True, False)  -> PosetLE
-  (False, True)  -> PosetGE
-
-bubble :: [LBounds] -> LBounds -> [LBounds]
-bubble [] bd = [bd]
-bubble (bd0 : bds) new =
-  case (lble new bd0, lble bd0 new) of
-    -- new <= bd0 <= bds...
-    (True, False) -> new : bd0 : bds
-    -- bd0 <= new && bd0 <= bds...
-    (False, True) -> bd0 : bubble bds new
-    -- merge at least these bubbles, plus others they are not ordered against
-    _ -> bubble bds (lbounds bd0 new)
-
--- Organize into bubbles, a chain of precedence groups from low to high
-bubbles :: Foldable f => f LBounds -> [LBounds]
-bubbles = foldl' bubble []
-
--- precondition: prec belongs to a bubble in tiers.
--- then, find the bubble it belongs to (the first bubble that dominates it)
-precTier :: [LBounds] -> LBounds -> Maybe Int
-precTier tiers (_, precs)
-  | Set.null precs = Nothing
-  | prec <- Set.findMin precs =
-    tiers & List.findIndex \(_, tier) ->
-      any (\t -> lattice prec t `elem` [PosetLE, PosetEQ]) tier
-
-
-
 
 
 
@@ -407,11 +185,6 @@ precFreeze pt@(PrecTable { ptSolver = solver }) = PrecTable
   freezeTrie :: PhraseTrie Fresh -> PhraseTrie Lattice
   freezeTrie = fmap (fmap (second (first frz)))
 
-
-data AppTree t = AppTree t [(Plicit, AppTree t)]
-
--- Implicits either become directly attached, to a function or operator, or
--- become like ordinary application nodes
 
 {-
 chooseFixity

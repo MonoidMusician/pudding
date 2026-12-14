@@ -1,6 +1,6 @@
 -- | Datatypes and helper functions for the actual surface syntax parser,
 -- | which is located in Happy.y and compiled by Happy to Happy.hs.
-module Pudding.Surface.Parser where
+module Pudding.Surface.Types where
 
 import Prelude hiding (lex)
 import Data.List.NonEmpty (NonEmpty(..))

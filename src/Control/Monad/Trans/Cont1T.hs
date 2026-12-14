@@ -1,5 +1,5 @@
 {-# LANGUAGE UndecidableInstances #-}
-module Pudding.Types.Monads.Cont1T where
+module Control.Monad.Trans.Cont1T where
 
 import Control.Monad (ap, join, (<=<))
 import Control.Concurrent (newMVar, readMVar, newEmptyMVar, putMVar, swapMVar, takeMVar)

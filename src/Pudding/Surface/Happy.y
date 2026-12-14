@@ -8,7 +8,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.List.NonEmpty (NonEmpty)
 
 import Pudding.Surface.Lexer
-import Pudding.Surface.Parser
+import Pudding.Surface.Types
 import Pudding.Types.Base (type (@::), Plicit (..))
 import qualified Data.Text as T
 import Data.Text (Text)
