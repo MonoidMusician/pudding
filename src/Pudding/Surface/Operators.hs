@@ -23,20 +23,18 @@ import Data.Foldable as TF
 import Data.Vector (Vector)
 import Data.Maybe (fromMaybe, mapMaybe, isNothing)
 import qualified Data.Vector as Vector
-import Control.Monad (join, ap, guard, when)
+import Control.Monad (join, guard, when)
 import qualified Data.List.NonEmpty as NonEmpty
 import Data.Coerce (coerce)
 import Control.Monad.State.Class (get, put)
-import Control.Monad.Trans.State.Strict (StateT (StateT), evalStateT, modify', execState, evalState, runState)
+import Control.Monad.Trans.State.Strict (StateT, evalStateT, modify', execState, evalState)
 import Control.Monad.Trans (lift)
 import Data.Traversable (for)
 import qualified Data.List as List
 import Control.Arrow (Arrow(first, second))
-import qualified Data.IntMap.Monoidal.Strict as MonIntMap
 import qualified Data.IntSet as IntSet
 import Control.Applicative (Alternative(..))
-import Data.Bifunctor (Bifunctor(bimap))
-import Pudding.Types.Monads (evalFreshT, FreshT, FreshM, Freshener (freshen), evalFreshM)
+import Pudding.Types.Monads (FreshM, Freshener (freshen), evalFreshM)
 import Control.Monad.Trans.Reader (ReaderT(runReaderT), ask)
 import Pudding.Core.Types (Stack, pattern Nil, pattern (:>))
 import Data.IntSet (IntSet)
@@ -44,14 +42,10 @@ import Data.IntMap.Monoidal.Strict (MonoidalIntMap)
 import Data.Semigroup (First (First))
 import qualified Data.IntMap.Monoidal.Strict as MIM
 import Data.Functor.Identity (Identity(..))
-import Data.Functor.Compose (Compose(..))
 import Control.Monad.Trans.Writer.Strict (WriterT (runWriterT), tell)
 import qualified Data.Maybe as Maybe
-import Control.Monad.Trans.Maybe (MaybeT(MaybeT))
-import Data.Conserve (Conserve(Conserved, Altered), ConserveT (ConserveT), reconserve, runConserveT)
+import Data.Conserve (Conserve(Conserved, Altered), ConserveT (ConserveT), runConserveT)
 import Control.Comonad (Comonad(extract))
-import Control.DeepSeq (force)
-import qualified Debug.Trace as Debug
 import Pudding.Surface.DSLs (PrecedenceDSL(..), PrecDesc(..), expandPrecedence)
 import qualified Pudding.Surface.DSLs as ReExports (PrecedenceDSL(..), PrecDesc(..))
 
@@ -888,7 +882,7 @@ makeAndChoosePhrases :: PrecFrozen -> [(Int, (Text, Fixity))] -> PrioOpts Phrase
 makeAndChoosePhrases precTable toParse = do
   (segments, umbrellae) <- might $ gatherPhrases (ptPhrases precTable) toParse
   segments' <- might $ trimPhraseTree umbrellae segments
-  mkOpts $ pure <$> linearize ({-Debug.traceShowId-} segments')
+  mkOpts $ pure <$> linearize segments'
 
 
 phraseology :: PrecFrozen -> Vector (PartOfSpeech CST) -> CST
@@ -907,7 +901,7 @@ phraseologies table sentence = topPriority do
     for bareOps \(i, op) ->
       classifyOp' table (i, op) <&> \fixity -> (i, (opName op, fixity))
   chosenPhraseTree <- makeAndChoosePhrases table selectedOps
-  pure $ reassemble table sentence $ {-Debug.traceShowId-} chosenPhraseTree
+  pure $ reassemble table sentence chosenPhraseTree
   where
   -- tiers :: Pair Int -> _
   -- tiers (start, stop) = Vector.slice

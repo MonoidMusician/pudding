@@ -4,9 +4,8 @@ module EvalTest where
 import Control.Monad.IO.Class (liftIO, MonadIO)
 import qualified Data.Text as T
 
-import Control.Lens (review)
 import Control.Monad.Reader.Class (MonadReader (reader, ask), asks, local)
-import Data.Foldable (fold)
+import Data.Foldable (fold, Foldable (toList))
 import Data.Functor (void, (<&>))
 import Data.Pair (Pair(..))
 import Data.Text (Text)
@@ -208,7 +207,7 @@ evalTest = TestSuite "EvalTest" $ withTestContext do
 
 parseTerm :: Text -> EvalTest Term
 parseTerm s = do
-  names <- asks \ctx -> review stack (ctxStack ctx <&> \(BVar (Meta name), _) -> nameText $ chosenName name)
+  names <- asks \ctx -> toList (ctxStack ctx <&> \(BVar (Meta name), _) -> nameText $ chosenName name)
   name <- testCaseName
   r <- liftIO $ runParserScope Parse.term names (show name) s
   assertRight r

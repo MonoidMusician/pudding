@@ -8,7 +8,7 @@ import qualified Pudding.Surface.Happy as Happy
 
 import qualified Data.Text as T
 import Data.Pair (Pair(..))
-import Pudding.Core.Types (initTable, GlobalDefn (GlobalDefn), GlobalTerm (GlobalTerm), Name (nameText), Term, GlobalInfo (DefnGlobal), Globals, Ctx (Ctx, ctxStack, ctxGlobals), pattern Nil, UnifyMode (UnifyMode), UnifyDir (Invariant), RequestSubsumption (IdentitySubsumption), Unifying (Unifying), pattern ENeutralHole, stack, Fresh (Fresh), StackLike (size), Level (Level), ctxOfSize, StackFunctor (mapWithLevel), pattern ENeutralVar)
+import Pudding.Core.Types (initTable, GlobalDefn (GlobalDefn), GlobalTerm (GlobalTerm), Name (nameText), Term, GlobalInfo (DefnGlobal), Globals, Ctx (Ctx, ctxStack, ctxGlobals), pattern Nil, UnifyMode (UnifyMode), UnifyDir (Invariant), RequestSubsumption (IdentitySubsumption), Unifying (Unifying), pattern ENeutralHole, Fresh (Fresh), StackLike (size), Level (Level), ctxOfSize, StackFunctor (mapWithLevel), pattern ENeutralVar)
 import qualified Text.Parsec as P
 import qualified Data.Text.IO.Utf8 as TIO
 import Control.Monad.Identity (Identity (runIdentity))
@@ -18,7 +18,7 @@ import Pudding.Core.Printer (Style(..), formatCore, formatCoreFrom)
 import GHC.IO (catch, evaluate, catchAny)
 import GHC.Exception (SomeException)
 import qualified Data.Map.Strict as Map
-import Data.Foldable (Foldable (fold), for_)
+import Data.Foldable (Foldable (fold, toList), for_)
 import Data.Text (Text)
 import qualified Data.Aeson as AE
 import GHC.Generics (Generic)
@@ -49,7 +49,6 @@ import Pudding.Types.Monads.Prover (unsafeRunProver, ProverS (uvState), Prover (
 import qualified Data.IntMap.Strict as IntMap
 import Pudding.Types.Monads.Types (UnivarState (uvCtx, uvTerm, uvType), AfterSolve)
 import Control.Monad.State.Class (modify')
-import Control.Lens (review)
 import qualified Pudding.Core.Eval as Eval
 
 data Formats = Formats
@@ -266,7 +265,7 @@ validateModule (modul, globals, univars, constraints) = Formats
     , IntMap.toAscList univars & foldMap \(which, info) ->
         let
           ctx = uvCtx info
-          hole = ENeutralHole mempty (Fresh which) (Vector.fromList $ fmap (snd . snd) $ review stack $ ctxStack ctx) Nil
+          hole = ENeutralHole mempty (Fresh which) (Vector.fromList $ fmap (snd . snd) $ toList $ ctxStack ctx) Nil
           fmtHere = formatCoreFrom f (size ctx) . Eval.quote (void ctx)
         in fmtHere hole <> " : " <> fmtHere (uvType info) <> case uvTerm info of
             ENeutralHole _ (Fresh w') _ Nil | w' == which -> "\n\n"

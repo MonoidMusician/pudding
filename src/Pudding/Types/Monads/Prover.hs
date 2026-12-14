@@ -14,6 +14,7 @@ import Control.Monad.State.Class (get, gets, state, put, modify')
 import GHC.Generics (Generic, Generically(..))
 import Data.Function ((&))
 import Data.Functor ((<&>))
+import Data.Foldable (toList)
 import Pudding.Types.Config (Config, Field (dflt))
 import qualified Pudding.Semantics.Universes.Fused as Universes
 import Data.IntMap.Strict (IntMap)
@@ -23,7 +24,6 @@ import qualified Data.IntSet as IntSet
 import Data.IntMap.Monoidal.Strict (MonoidalIntMap)
 import qualified Data.IntMap.Monoidal.Strict as MonoidalIntMap
 import Data.Pair (Pair(..))
-import Control.Lens (review)
 import qualified Pudding.Semantics.Universes.Fused as Fused
 import Control.Monad.IO.Class (MonadIO (liftIO))
 import qualified Data.Vector as Vector
@@ -96,7 +96,7 @@ initUV ty = do
   ctx <- askCtx
   which@(Fresh i) <- Prover do
     state \st -> (nextUV st, st { nextUV = nextFresh $ nextUV st })
-  let val = ENeutralHole mempty which (Vector.fromList $ fmap (snd . snd) $ review stack $ ctxStack ctx) Nil
+  let val = ENeutralHole mempty which (Vector.fromList $ fmap (snd . snd) $ toList $ ctxStack ctx) Nil
   tm <- M.quote val
   let
     entry = UVState

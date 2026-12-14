@@ -6,19 +6,9 @@ import qualified Pudding.Surface.Lexer as L
 import Data.Text (Text)
 import qualified Pudding.Semantics.Universes.Consistency as Solver
 
-import Data.Map (Map)
-import Data.Text (Text)
-import qualified Data.Map as Map
-import qualified Pudding.Surface.Lexer as L
-import Pudding.Semantics.Universes.Consistency ( PartialComparison(..), Lattice, Solver, lattice )
-import qualified Pudding.Semantics.Universes.Consistency as Solver
 import Data.Set (Set)
 import qualified Data.Set as Set
 
-import Data.IntSet (IntSet)
-import Data.IntMap.Monoidal.Strict (MonoidalIntMap)
-import Data.Semigroup (First (First))
-import qualified Data.IntMap.Monoidal.Strict as MIM
 import Control.DeepSeq (NFData)
 import GHC.Generics (Generic)
 import Data.Function ((&))

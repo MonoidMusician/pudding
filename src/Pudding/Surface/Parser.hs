@@ -134,9 +134,3 @@ apps (f :| []) = f
 -- exp := λ x y. iter x (λ n. $q[ y * n ]) $q[ 1 ]
 -- exp : Nat -> % Nat -> % Nat
 -- exp := λ x y. iter x (λ n. $q[ $s[y] * $s[n] ]) $q[ 1 ]
-
--- map : (𝐴 𝐵 : ⇑U0) → (⇑ ∼𝐴 → ⇑ ∼𝐵) → ⇑(List0 ∼𝐴) → ⇑(List0 ∼𝐵)
--- map := 𝜆 𝐴 𝐵 𝑓 as. ⟨foldr0 ∼𝐴 (List0∼𝐵) (𝜆 𝑎 bs. cons0 ∼𝐵 ∼(𝑓 ⟨𝑎⟩) bs) (nil0 ∼𝐵) ∼𝑎𝑠⟩
-
--- exp : Nat1 → ⇑Nat0 → ⇑Nat0
--- exp := 𝜆 𝑥 𝑦. iter1 𝑥 (𝜆 𝑛. ⟨∼𝑦 ∗0 ∼𝑛⟩) ⟨1⟩

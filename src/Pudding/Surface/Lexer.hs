@@ -24,7 +24,7 @@ module Pudding.Surface.Lexer ( module Pudding.Surface.Lexer, module Pudding.Type
 import Prelude hiding (lex)
 import Control.Applicative (many, (<|>), empty, asum, Alternative (some))
 import Data.Foldable (fold, traverse_)
-import Data.Functor (void, (<&>))
+import Data.Functor (void, (<&>), ($>))
 import Data.Function ((&))
 import Data.List (unsnoc)
 import qualified Data.Text as T
@@ -40,7 +40,7 @@ import Control.Monad.Identity (Identity (runIdentity))
 import Witherable (Filterable(catMaybes))
 import qualified Data.List as List
 import qualified Prettyprinter as Doc
-import Data.List.NonEmpty (NonEmpty(..), some1)
+import Data.List.NonEmpty (NonEmpty(..), some1, toList)
 import Data.Semigroup.Foldable (intercalateMap1)
 import Prettyprinter.Util (reflow)
 import qualified Data.Aeson as AE
@@ -66,6 +66,10 @@ demo = do
         Right ts -> do
           TIO.putStrLn $ T.pack $ show ts
   demo
+
+infixr 3 /|\
+(/|\) :: Applicative m => m x -> m y -> m (x, y)
+(/|\) = liftA2 (,)
 
 
 simpleParse :: Relexer t -> Text -> Either Text t
@@ -122,7 +126,7 @@ reserved = Set.fromList
 -- | but may get coalesced back into user operators/names
 semiReserved :: Set.Set Char
 semiReserved = Set.fromList
-  [ '_' -- uhh not sure on this!
+  [ '_'
   , '[', ']'
   ] <> reserved
 
@@ -441,6 +445,8 @@ data Content
   | Symbol !Text
   -- | An dimension `(.1)` i guess?
   | Dimension !Text
+  -- | A stage literal `@0`
+  | Stage !Text
   -- | An attribute annotation `@(derive stuff ...)`, `@(Qualified'attribute data ...)`
   | Attribute ![Text] !Text ![Token]
   -- | An implicit argument `@{Int}`, `@{T := Int}`
@@ -576,7 +582,7 @@ comments1 = P.try $ asum
 
 -- | Optional whitespace.
 comments :: Relexer [Comment]
-comments = comments1 <|> pure mempty
+comments = comments1 <|> mempty
 
 -- | Required whitespace. Leaves comments in state for the next `comments`.
 -- | (They may never be read, that is okay.)
@@ -623,10 +629,20 @@ pNAME = do
     NAME v -> pure v
     _ -> empty
   pure $ fold pre <> body
+-- Incorporate direct brackets, like `-[+]-`
 pOP :: Relexer Text
-pOP = lexeme \case
-  OP v -> pure v
-  _ -> empty
+pOP = P.try $ asum
+  [ fold
+    [ lexeme \case
+      OP v -> pure v
+      _ -> empty
+    , P.try (brOP <> (pOP <|> mempty)) <|> mempty
+    ]
+  , brOP <> (pOP <|> mempty)
+  ]
+  where
+  -- operand wrapped in brackets
+  brOP = ("[" <$ pB "[") <> pOP <> (pB "]" $> "]")
 pMOD :: Relexer Text
 pMOD = lexeme \case
   MOD v -> pure v
@@ -715,8 +731,8 @@ tokenize1 = tokenizeWrapper $ asum
     , Splote <$> (is "$" pOP *> qualifier) <*> pNAME <*>
         (pB "[" *> tokenize <* pB "]")
     -- Bracketed operators
-    , Bracketed <$> qualifier <*> (pOP <|> pure mempty) <*>
-        some1 (liftA2 (,) (pB "[" *> tokenize <* pB "]") (pOP <|> pure mempty))
+    , reBracketed <$> qualifier <*> (pOP <|> mempty) <*>
+        some1 ((("[" <$ pB "[") /|\ tokenize /|\ (pB "]" $> "]")) /|\ (pOP <|> mempty))
     -- Variable names, qualified or with index/level (but not both)
     , uncurry VariableName <$> anyVariableName
     -- Plain operators and distfix operators
@@ -737,6 +753,8 @@ tokenize1 = tokenizeWrapper $ asum
     , parens do
         nospace *> pB "."
         Symbol <$> pNAME <|> Dimension <$> pNUM
+    -- A stage literal
+    , Stage <$> do nospace *> pB "@" *> pNUM
     -- A command
     , Command <$> (pB "@" *> qualifier) <*> pNAME
     ]
@@ -747,6 +765,18 @@ tokenize1 = tokenizeWrapper $ asum
     , Content . Braces <$> braces tokenize
     ]
   ]
+  where
+  reBracketed :: [Text] -> Text -> NonEmpty ((Text, ([Token], Text)), Text) -> Content
+  reBracketed qual pre rest = uncurry (Bracketed qual) (curry spread pre rest)
+
+  -- Spread the bracketing x and y to their neighbors
+  spread :: (Text, NonEmpty ((Text, ([Token], Text)), Text)) -> (Text, NonEmpty ([Token], Text))
+  spread (pre, ((x, (d, y)), mid0) :| more) =
+    let
+      (mid, rest) = case more of
+        [] -> (y <> mid0, [])
+        hd : tl -> spread (y <> mid0, hd :| tl) <&> toList
+    in (pre <> x, (d, mid) :| rest)
 
 parseVariable :: Text -> Either Text (Maybe NameForm, VariableDB)
 parseVariable = simpleParse anyVariableName
@@ -796,30 +826,44 @@ anyNameForm qual = longestOf
   -- Compound names
   , CompoundName qual <$> compoundName
   , parens $ asum
+    let sep = pB ":" <|> pB "·" in
+    -- FIXME: weird edge case with `(?[:]:)` vs `(?[:]?:)`
+    let brsep = Just ("[", "]") <$ P.try (pB "[" *> sep <* pB "]") in
     -- Mixfix operator names
-    [ P.try $ phrase (pB ":" <|> pB "·") pOP True $ OperatorName qual
+    [ P.try $ phrase sep pOP   brsep True  $ OperatorName qual
     -- Distfix phrases
-    , P.try $ phrase (pB ":" <|> pB "·") pNAME False $ DistfixPhrase qual
+    , P.try $ phrase sep pNAME empty False $ DistfixPhrase qual
     ]
   ]
   where
-  phrase :: forall t r.
-    Relexer () -> Relexer t -> Bool ->
+  phrase :: forall t r. Semigroup t =>
+    Relexer () -> Relexer t -> Relexer (Maybe (t, t)) -> Bool ->
     (Maybe t -> [t] -> Maybe t -> r) -> Relexer r
-  phrase sep item singletonAllowed ast = do
-    hasPre <- False <$ sep <|> pure True
+  phrase sep item biitem singletonAllowed ast = do
+    (hasPre, pre) <- (False, Nothing) <$ sep <|> (True,) <$> biitem <|> pure (True, Nothing)
     let
       items :: Relexer (Bool, [t])
       items = do
-        hd <- item
+        it <- item
         asum
           [ do
-              sep
-              fmap (hd :) <$> items
-                <|> pure (False, [hd])
-          , pure (True, [hd])
+              (hasPost, post) <- (False, Nothing) <$ sep <|> (True,) <$> biitem
+              let
+                incorporate = case post of
+                  Nothing -> (it :)
+                  Just (x, y) -> \case
+                    [] -> [it <> x, y]
+                    hd : tl -> [it <> x, y <> hd] <> tl
+              (fmap incorporate <$> items)
+                <|> pure (hasPost, incorporate [])
+          , pure (True, [it])
           ]
-    (hasPost, ops) <- items
+    (hasPost, ops0) <- items
+    let
+      ops = case (pre, List.uncons ops0) of
+        (Nothing, _) -> ops0
+        (Just (pre0, mid0), Nothing) -> [pre0, mid0]
+        (Just (pre0, mid0), Just (mid1, more)) -> [pre0, mid0 <> mid1] <> more
     -- Reject `(if)` but allow `(+)` for `(:+:)`
     case (hasPre, ops, hasPost) of
       (True, [_], True)
