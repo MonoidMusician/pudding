@@ -8,7 +8,7 @@ import qualified Pudding.Surface.Happy as Happy
 
 import qualified Data.Text as T
 import Data.Pair (Pair(..))
-import Pudding.Core.Types (initTable, GlobalDefn (GlobalDefn), GlobalTerm (GlobalTerm), Name (nameText), Term, GlobalInfo (DefnGlobal), Globals, Ctx (Ctx, ctxStack, ctxGlobals), pattern Nil, UnifyMode (UnifyMode), UnifyDir (Invariant), RequestSubsumption (IdentitySubsumption), Unifying (Unifying), pattern ENeutralHole, Fresh (Fresh), StackLike (size), Level (Level), ctxOfSize, StackFunctor (mapWithLevel), pattern ENeutralVar)
+import Pudding.Core.Types (initTable, GlobalDefn (GlobalDefn), GlobalTerm (GlobalTerm), Name (nameText), Term, GlobalInfo (DefnGlobal), Globals, Ctx (Ctx, ctxStack, ctxGlobals), pattern Nil, UnifyMode (UnifyMode), UnifyDir (Invariant), RequestSubsumption (IdentitySubsumption), Unifying (Unifying), pattern ENeutralHole, Fresh(..), StackLike (size), Level (Level), ctxOfSize, StackFunctor (mapWithLevel), pattern ENeutralVar)
 import qualified Text.Parsec as P
 import qualified Data.Text.IO.Utf8 as TIO
 import Control.Monad.Identity (Identity (runIdentity))

@@ -17,14 +17,14 @@ Not := λ (P : Type) -> Void
     decidePred @{t : T} : Decide (P t)
 
     decidablePred @{t : T} : DecidableProp (P t)
-    decidablePred = { decide := decidePred }
+    decidablePred := { decide := decidePred }
 
 ''| Algorithm to decide a relation between all pairs.
 @class DecidableReln @{X&Y : Type} (R : X -> Y -> Type)
     decideReln @{x : X, y : Y} : Decide (R x y)
 
     decidableReln @{x : X, y : Y} : DecidableProp (R x y)
-    decidableReln = { decide := decideReln }
+    decidableReln := { decide := decideReln }
 
 ''| Detect equality against a specific basepoint.
 ''|
@@ -33,7 +33,7 @@ Not := λ (P : Type) -> Void
     detect @{T : Type} (t0 : T) @{t1 : T} : Decide (t1 = t0)
 
     detectable @{T : Type} (t0 : T) @{t1 : T} : DecidableProp (t1 = t0)
-    detectable = { decide := detectable }
+    detectable := { decide := detectable }
 
 ''| Decide equality between any two elements.
 @class DecidableEq (T : Type)

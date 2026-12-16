@@ -14,6 +14,7 @@ import Pudding.Surface.Lexer (VariableDB)
 import Data.Traversable (for)
 import qualified Data.Aeson as AE
 import Data.Monoid (Any)
+import Pudding.Types.Structure (InterList1)
 
 -- | A binder currently is just the same CST type since it shares overlap
 -- | and parsing.
@@ -59,10 +60,13 @@ data Attributes = Attributes
 
 data PartOfSpeech t
   = SOp L.OpForm
+  | SBracketed ![Text] !(InterList1 Text CST)
   | SImplicits ![(Maybe (Maybe L.NameForm, L.VariableDB), t)]
   | Subexpr t
   deriving (Eq, Ord, Show, Generic, NFData, Functor, Foldable, Traversable, AE.ToJSON, AE.FromJSON)
 
+-- | A Concrete Syntax Tree, representing an expression as returned by the Happy
+-- | parser. This is the input to elaboration.
 data CST
   = CApps !CST !(NonEmpty CST)
   | CLambda !(NonEmpty CBinderGroup) !CST
@@ -134,3 +138,41 @@ apps (f :| []) = f
 -- exp := λ x y. iter x (λ n. $q[ y * n ]) $q[ 1 ]
 -- exp : Nat -> % Nat -> % Nat
 -- exp := λ x y. iter x (λ n. $q[ $s[y] * $s[n] ]) $q[ 1 ]
+
+onelayerCST :: forall m. Applicative m => (CST -> m CST) -> CST -> m CST
+onelayerCST f = \case
+  CApps c cs -> CApps <$> f c <*> traverse f cs
+  CLambda cgs c -> CLambda <$> traverse fcg cgs <*> f c
+  CPi     cgs c -> CPi     <$> traverse fcg cgs <*> f c
+  CSigma  cgs c -> CSigma  <$> traverse fcg cgs <*> f c
+  CLet clbs c -> CLet <$> traverse flb clbs <*> f c
+  CPair x y -> CPair <$> f x <*> f y
+
+  CSentence parts -> CSentence <$> traverse (traverse f) parts
+
+  t@CVar {} -> pure t
+  t@CMod {} -> pure t
+  t@CUniv {} -> pure t
+  t@CNum {} -> pure t
+  CStr ts -> CStr <$> traverse (traverse f) ts
+  CHole nm lcls -> CHole nm <$> traverse (traverse f) lcls
+
+  CRecordTy fields -> CRecordTy <$> traverse (traverse f) fields
+  CRecordTm fields -> CRecordTm <$> traverse (traverse f) fields
+
+  CLift t -> CLift <$> f t
+  CQuote t -> CLift <$> f t
+  CSplice t -> CLift <$> f t
+
+  CMatch ts cases -> CMatch <$> traverse f ts <*>
+    for cases \(pats, body) -> liftA2 (,) (traverse f pats) (f body)
+  CField t fld -> CField <$> f t <*> pure fld
+  CAscribe tm ty -> CAscribe <$> f tm <*> f ty
+  CAssign x y -> CAssign <$> f x <*> f y
+  CPlaceholder -> pure CPlaceholder
+  CArray ts -> CArray <$> traverse f ts
+  where
+  fcg :: CBinderGroup -> m CBinderGroup
+  fcg (p, cbs, ty) = (p,,) <$> traverse f cbs <*> traverse f ty
+
+  flb (b, ty, tm) = (,,) <$> f b <*> traverse f ty <*> f tm

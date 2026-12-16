@@ -1,0 +1,16 @@
+'' λΠΣ§·×
+
+(·?·!·) @{T0&T1 : Type} : Π (b : Bool). T0 -> T1 -> Bool'case_on b { faux := T0, vrai := T1 }
+b ? t0 ! t1 := Bool'case_on b { faux := t0, vrai := t1 }.
+
+(·?·) @{T : Type} : Bool -> T -> Maybe T
+b ? t := Bool'case_on b { faux := nothing, vrai := just t }.
+
+(·!·) @{T0&T1 : Type} : Π (mt : Maybe T0). T1 -> Maybe'case_on mt { just := λ _. T0, nothing := T1 }
+mt ! t1 := Maybe'case_on mt { just := λ t0. t0, nothing := t1 }
+
+(if:then:else:) := (·?·!·)
+
+(:when:else:) @{T0&T1 : Type} : T0 -> Π (b : Bool). T1 -> Bool'case_on b { faux := T0, vrai := T1 }
+t0 :when: b :else: t1 := b ? t0 ! t1
+

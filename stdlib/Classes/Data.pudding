@@ -1,31 +1,56 @@
-@class Eq (T : Type)
+@class Eq (Lawful : Bool) (T : Type)
+    @(op (==))
     eq : T -> T -> Conj Bool
 
+    _eq_refl @{t : T} : Lawful -> eq t t == vrai.
+    _eq_trans @{x&y&z : T} : Lawful -> (eq x y <> eq y z) == vrai -> eq x z == vrai.
+
 @class Eq1 (F : Type -> Type)
-    eq_by @{X & Y : Type} :
+    @(flip (·==[·]==·))
+    eq1_with @{X & Y : Type} :
         (X -> Y -> Conj Bool) ->
         (F X -> F Y -> Conj Bool)
 
-    eq_withs @{X & Y & T, _ : Eq T} :
-        (X -> T) -> (Y -> T) ->
+    eq1_via @{X & Y & Aux, _ : Eq Aux} :
+        (X -> Aux) -> (Y -> Aux) ->
         (F X -> F Y -> Conj Bool)
 
-    eq_with @{X & T, _ : Eq T} :
-        (X -> T) -> (F X -> F X -> Conj Bool)
-    eq_with f := eq_with2 f f
+    eq1_by @{T & Aux, _ : Eq Aux} :
+        (T -> Aux) -> (F T -> F T -> Conj Bool)
+    eq1_by f := eq1_via f f
 
 @class Ord (T : Type)
+    _ : Eq T
+
+    @import Ordering'{eq, lt, gt}.
+
+    @(op (>=<))
     compare : T -> T -> Ordering
 
+    @provides Eq'eq @{T} (t0 & t1) := Ordering'is_eq (compare t0 t1)
+
+    x < y  := (compare x y).'is_lt
+    x > y  := (compare x y).'is_gt
+    x <= y := (compare x y).'is_le
+    x >= y := (compare x y).'is_ge
+
 @class Ord1 (F : Type -> Type)
-    compare_by @{X & Y : Type} :
+    _ : Eq1 F
+
+    @import Ordering'{eq, lt, gt}.
+
+    @(flip (·>=[·]=<·)) '' looks better without ligatures
+    @(flip (·>=[·]<=·)) '' looks better with ligatures
+    compare1_with @{X & Y : Type} :
         (X -> Y -> Ordering) ->
         (F X -> F Y -> Ordering)
 
-    compare_withs @{X & Y & T, _ : Ord T} :
-        (X -> T) -> (Y -> T) ->
+    compare1 := compare1_with compare.
+
+    compare1_via @{X & Y & Aux, _ : Ord Aux} :
+        (X -> Aux) -> (Y -> Aux) ->
         (F X -> F Y -> Ordering)
 
-    compare_with @{X & T, _ : Ord T} :
-        (X -> T) -> (F X -> F X -> Ordering)
-    compare_with f := compare_withs f f
+    compare1_by @{T & Aux, _ : Ord Aux} :
+        (T -> Aux) -> (F T -> F T -> Ordering)
+    compare1_by f := compare1_via f f

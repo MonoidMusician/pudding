@@ -5,11 +5,40 @@
 
 @(expose_members)
 @data Bool
-| false : Bool
-| true : Bool.
+| faux : Bool
+| vrai : Bool.
+'' falso certo
+
+
 
 @data Ordering
 | eq | lt | gt
+
+@module Ordering:
+  is_eq
+  | eq := vrai
+  | _  := faux.
+
+  is_ne
+  | eq := faux
+  | _  := vrai.
+
+  is_lt
+  | lt := vrai
+  | _  := faux.
+
+  is_le
+  | gt := faux
+  | _  := vrai.
+
+  is_gt
+  | gt := vrai
+  | _  := faux.
+
+  is_ge
+  | lt := faux
+  | _  := vrai.
+
 
 @data PartialOrdering
 | eq | uncomp | lt | gt
@@ -27,8 +56,8 @@
 
 @(expose_members)
 @data Either (L & R : Type) : Type
-| left  (l : L) : Either L R
-| right (r : R) : Either L R
+| inL (l : L) : Either L R
+| inR (r : R) : Either L R
 
 @data Tuple (L & R : Type) : Type
 | tuple (l : L) (r : R) : Tuple L R
@@ -40,3 +69,8 @@
 
 Neighbors (T : Type) :=
   { L : Maybe T, T : T, R : Maybe T }
+
+@data Nat
+| zero
+| succ (pred : Nat) : Nat
+

@@ -1,0 +1,7 @@
+@(export_members)
+@data Vector : Nat -> Type -> Type
+| vempty @{T} : Vector zero T
+| vcons  @{T, n} : T -> Vector n T -> Vector (succ n) T
+
+size @{n, T} : Vector n T -> Nat := n.
+

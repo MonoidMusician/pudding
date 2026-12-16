@@ -1,0 +1,2 @@
+@define F := λ @{T} (f : Π (t0&t1 : T). T) t.
+  f (f (f t t) (f t t)) t

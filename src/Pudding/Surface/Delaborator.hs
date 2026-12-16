@@ -333,7 +333,7 @@ withPrec :: Prec -> ([Printer] -> Printer) -> [Printer] -> Printer
 withPrec inner joiner contents s =
   if inner >= psPrec s
     then joiner (resetPrec inner contents) s
-    else parens [setPrec inner (joiner contents)] s
+    else parens [joiner (resetPrec inner contents)] s
 
 setPrec :: Prec -> Printer -> Printer
 setPrec prec item s = item (s { psPrec = prec })
@@ -370,6 +370,7 @@ printCST = dbgPrec \case
 
   CSentence parts -> parens $ parts <&> \case
     SOp op -> pretty op
+    SBracketed qual stuff -> error "stuff"
     SImplicits args -> wrap "@{" "}" $ pure @[] $ commas $
       args <&> \case
         (Nothing, e) -> printCST e

@@ -47,8 +47,8 @@ happly .@{I : Type}
     } :
     HList (λ i. F i -> G i) TS ->
     HList F TS -> HList G TS
-happly @{TS := empty} hempty hempty := hempty
-happly @{TS := cons T TS}
+happly @{TS:=empty} hempty hempty := hempty
+happly @{TS:=cons T TS}
   (hcons (f : F T -> G T) fs)
   (hcons (i : F T) is) :=
     hcons (f i : G T) (happly @{TS} fs is)

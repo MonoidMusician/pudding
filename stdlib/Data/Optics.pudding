@@ -73,4 +73,4 @@ Outer
 
 
 Simple : Optical -> Π (I & O : Type). Type
-Simple Thingy I O := Thingy @{vary := Unit} (λ _. I) (λ _. O)
+Simple optic I O := optic @{vary:=Unit} (λ _. I) (λ _. O)

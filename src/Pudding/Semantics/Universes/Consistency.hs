@@ -22,9 +22,9 @@ import Data.Function ((&))
 import Data.Functor ((<&>))
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
-import Pudding.Core.Types (Fresh (Fresh))
+import Pudding.Core.Types (Fresh(..))
 import Pudding.Types.Base (type (@::))
-import Pudding.Semantics.Universes.Evidence (Relation (..))
+import Pudding.Semantics.Universes.Evidence (Relation(..))
 import qualified Data.IntMap.Merge.Strict as IntMapMerge
 import qualified Data.IntMap.Internal as IMI
 import qualified Data.Set as Set

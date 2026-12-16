@@ -8,8 +8,8 @@ module Pudding.Surface.Operators
 
 import Prelude
 
-import Pudding.Surface.Types (CST(..), PartOfSpeech(..), cSentence)
-import Pudding.Types.Base (Plicit(..), Fresh (Fresh), type (@::), Assoc(..), Fixity(..))
+import Pudding.Surface.Types (CST(..), PartOfSpeech(..), cSentence, onelayerCST)
+import Pudding.Types.Base (Plicit(..), Fresh(..), type (@::), Assoc(..), Fixity(..))
 import Data.List.NonEmpty (NonEmpty((:|)))
 import Data.Map (Map)
 import Data.Text (Text)
@@ -46,11 +46,13 @@ import qualified Data.IntMap.Monoidal.Strict as MIM
 import Data.Functor.Identity (Identity(..))
 import Control.Monad.Trans.Writer.Strict (WriterT (runWriterT), tell)
 import qualified Data.Maybe as Maybe
-import Data.Conserve (Conserve(Conserved, Altered), ConserveT (ConserveT), runConserveT)
+import Data.Conserve (Conserve(Conserved, Altered), ConserveT (ConserveT), runConserveT, conserve', reconserve)
 import Control.Comonad (Comonad(extract))
 import Pudding.Surface.DSLs (PrecedenceDSL(..), PrecDesc(..), expandPrecedence)
 import qualified Pudding.Surface.DSLs as ReExports (PrecedenceDSL(..), PrecDesc(..))
 import Control.Monad.Priority
+import Data.IntMap.Strict (IntMap)
+import qualified Data.IntMap.Strict as IntMap
 
 
 might :: forall f t. Alternative f => Maybe t -> f t
@@ -59,10 +61,10 @@ might (Just t) = pure t
 
 
 
--- A basic way to initialize precedence information
+-- | A basic way to initialize precedence information
 type PrecInfo =
   ( "operators" @:: [(L.NameForm, Assoc)]
-  , "releations" @:: PrecedenceDSL
+  , "relations" @:: PrecedenceDSL
   )
 
 -- | A table of all the precedence information required for efficient operator parsing.
@@ -84,9 +86,9 @@ data PrecTable prec = PrecTable
   }
 -- TODO: need an efficient way to combine this all to handle import resolution
 
--- Live precedence (subject to change)
+-- | Live precedence (subject to change)
 type PrecLive = PrecTable Fresh
--- Frozen precedence (can be compared without lookups)
+-- | Frozen precedence (can be compared without lookups)
 type PrecFrozen = PrecTable Lattice
 
 buildPrecTable :: PrecInfo -> (PrecLive, PrecFrozen)
@@ -301,7 +303,7 @@ type Fragment = Sequ (Opts Phrased)
 data Phrased = Phrased
   { phrInfo :: (L.NameForm, (Lattice, Assoc))
   , phrLocations :: !IntSet
-  , phrChildren :: !(Map Int Fragment)
+  , phrChildren :: !(IntMap Fragment)
   }
   deriving (Show)
 
@@ -331,7 +333,7 @@ data Phrasing = Phrasing
   -- positions of the operators that this phrase includes directly
   , phrLocationsSoFar :: !IntSet
   -- children, indexed by the position that they start at
-  , phrChildrenSoFar :: !(Map Int Fragment)
+  , phrChildrenSoFar :: !(IntMap Fragment)
   }
 -- Several options for what the phrasing can be
 type Phrasings = Opts Phrasing
@@ -341,7 +343,7 @@ startPhrase prior = Phrasing
   { phrPrior = prior
   , phrSuspended = Nothing
   , phrLocationsSoFar = IntSet.empty
-  , phrChildrenSoFar = Map.empty
+  , phrChildrenSoFar = IntMap.empty
   }
 
 -- | Close a phrase off by saying what operator it has resolved to. If
@@ -356,7 +358,7 @@ closePhrase _ Nothing = Nothing
 closePhrase phrs (Just infos) = Just $ phrs <&> \(Phrasing {..}) ->
   let
     i = IntSet.findMin phrLocationsSoFar
-      & maybe id (min . fst) (Map.lookupMin phrChildrenSoFar)
+      & maybe id (min . fst) (IntMap.lookupMin phrChildrenSoFar)
     theseOptions = infos <&> \info -> Phrased info phrLocationsSoFar phrChildrenSoFar
     thisFragment = phrPrior :> theseOptions
   in case phrSuspended of
@@ -369,13 +371,13 @@ closePhrase phrs (Just infos) = Just $ phrs <&> \(Phrasing {..}) ->
 
 withChildAt :: Int -> Fragment -> Phrasing -> Phrasing
 withChildAt i childFragment parent =
-  parent { phrChildrenSoFar = Map.insert i childFragment $ phrChildrenSoFar parent }
+  parent { phrChildrenSoFar = IntMap.insert i childFragment $ phrChildrenSoFar parent }
 
 associate :: Assoc -> "left" @:: Phrased -> "right" @:: Phrased -> Phrased
 associate assoc l r = parent
   { phrChildren =
     phrChildren parent
-      & Map.insert i [pure @NonEmpty child]
+      & IntMap.insert i [pure @NonEmpty child]
   }
   where
   (parent, child) = case assoc of
@@ -383,7 +385,7 @@ associate assoc l r = parent
     AssocR -> (l, r)
     AssocL -> (r, l)
   i = IntSet.findMin (phrLocations child)
-    & maybe id (min . fst) (Map.lookupMin (phrChildren child))
+    & maybe id (min . fst) (IntMap.lookupMin (phrChildren child))
 
 -- | Add the location to the phrase.
 continuePhrase :: Phrasings -> Int -> Phrasings
@@ -397,7 +399,7 @@ suspendPhrase suspend saveTrie = Phrasing
   { phrPrior = Nil
   , phrSuspended = Just (suspend, saveTrie)
   , phrLocationsSoFar = IntSet.empty
-  , phrChildrenSoFar = Map.empty
+  , phrChildrenSoFar = IntMap.empty
   }
 
 -- | This maps operator locations to the set of mixfix phrases they are found in,
@@ -658,8 +660,9 @@ makeAndChoosePhrases precTable toParse = do
   mkOpts $ pure <$> linearize segments'
 
 
+-- | Turn a sentence into a resolved tree.
 phraseology :: PrecFrozen -> Vector (PartOfSpeech CST) -> CST
-phraseology table sentence = uniqueParse $ phraseologies table sentence
+phraseology table sentence = uniqueParse $ topPriority $ phraseologies table sentence
   where
   uniqueParse :: [] t -> t
   uniqueParse opts = case opts of
@@ -667,9 +670,26 @@ phraseology table sentence = uniqueParse $ phraseologies table sentence
     [!o] -> o
     _ -> error "Operator parse ambiguity"
 
+-- | Recursively resolve sentences in a Concrete Syntax Tree. This is only
+-- | really useful for testing, since it ignores operators that can be
+-- | introduced (with precedence!) in inner scopes.
+phraseologize :: PrecFrozen -> CST -> Conserve CST
+phraseologize table = reconserve go
+  where
+  go (CSentence parts)
+    | all notOp parts = CSentence <$> traverse (traverse go) parts
+  go (CSentence parts) = Altered $
+    phraseology table (Vector.fromList $ toList parts)
+  go layer = conserve' layer (onelayerCST go)
 
-phraseologies :: PrecFrozen -> Vector (PartOfSpeech CST) -> [] CST
-phraseologies table sentence = topPriority do
+  notOp = \case
+    SOp _ -> False
+    _ -> True
+
+-- | Return all of the ways (in priority order) that a sentence can be
+-- | turned into a resolved tree.
+phraseologies :: PrecFrozen -> Vector (PartOfSpeech CST) -> PrioOpts CST
+phraseologies table sentence = do
   selectedOps <- Nothing & evalStateT do
     for bareOps \(i, op) ->
       classifyOp' table (i, op) <&> \fixity -> (i, (opName op, fixity))
@@ -705,8 +725,8 @@ reassemble table sentence chosenPhraseTree =
         pure case (before, middle, after) of
           ([], _, []) -> middle
           -- TODO: CApps
-          ([], _, _)  -> CSentence (Subexpr middle :| after)
-          (fun : prior, _, _) -> CSentence (fun :| prior <> [Subexpr middle] <> after)
+          ([], _, _)  -> cSentence (Subexpr middle :| after)
+          (fun : prior, _, _) -> cSentence (fun :| prior <> [Subexpr middle] <> after)
       else do assemble chosenPhraseTree
     (i, _) <- get
     when (i /= length sentence) do
@@ -715,7 +735,7 @@ reassemble table sentence chosenPhraseTree =
   where
   -- Grab the name of the operator to start the sentence.
   startAppTree :: Phrased -> [PartOfSpeech CST] -> CST
-  startAppTree phr = CSentence . (Subexpr (CVar (Just $ phrName phr) L.PlainVar) :|)
+  startAppTree phr = cSentence . (Subexpr (CVar (Just $ phrName phr) L.PlainVar) :|)
 
   assemble :: Phrased -> StateT (Int, IntSet) Identity CST
   assemble phr = do
@@ -729,7 +749,7 @@ reassemble table sentence chosenPhraseTree =
     grabbed <- grabImplicits mempty $
       1 + IntSet.findMin (phrLocations phr)
     scanned <- scan phr
-    pure $ startAppTree phr $ (grabbed <> scanned)
+    pure $ startAppTree phr (grabbed <> scanned)
 
   -- Scan a particular phrase.
   scan :: Phrased -> StateT (Int, IntSet) Identity [PartOfSpeech CST]
@@ -738,14 +758,14 @@ reassemble table sentence chosenPhraseTree =
     let
       adv = put (i + 1, taken)
       nextOp = IntSet.lookupGE i (phrLocations phr)
-      nextCh = Map.lookupGE i (phrChildren phr) <&> fst
+      nextCh = IntMap.lookupGE i (phrChildren phr) <&> fst
       -- lazy!
-      nextChild = case nextCh >>= (`Map.lookup` phrChildren phr) of
+      nextChild = case nextCh >>= (`IntMap.lookup` phrChildren phr) of
         Just [childPhrase :| []] -> childPhrase
         Just _ -> error "Child phrase not disambiguated/associated"
         Nothing -> error "Child phrase not found"
       belongsToChild =
-        case Map.lookupGE i (phrChildren phr) of
+        case IntMap.lookupGE i (phrChildren phr) of
           Just (j, [x :| []])
             | nextCh < nextOp || isNothing nextOp
             , phrFixity (drillOpAt j x) j /= Prefix -> True
@@ -818,6 +838,6 @@ drillOpAt :: Int -> Phrased -> Phrased
 drillOpAt i phr
   | IntSet.member i (phrLocations phr) = phr
   -- FIXME?
-  | otherwise = drillOpAt i case Map.lookupLE i $ phrChildren phr of
+  | otherwise = drillOpAt i case IntMap.lookupLE i $ phrChildren phr of
       Just (_, [childPhrase :| []]) -> childPhrase
       _ -> error "Child phrase not disambiguated/associated"

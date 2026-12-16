@@ -1,0 +1,57 @@
+[ DDefine
+  []
+  ( Just ( PlainName [] "F" ), PlainVar )
+  Nothing
+  ( CLambda
+    ( ( Implicit, CVar ( Just ( PlainName [] "T" ) ) PlainVar :| [], Nothing )
+      :|
+      [ ( Explicit
+        , CVar ( Just ( PlainName [] "f" ) ) PlainVar :| []
+        , Just
+          ( CPi
+            ( ( Explicit
+              , CVar
+                ( Just ( PlainName [] "t0" ) )
+                PlainVar
+                :|
+                [ CVar ( Just ( PlainName [] "t1" ) ) PlainVar ]
+              , Just ( CVar ( Just ( PlainName [] "T" ) ) PlainVar )
+              )
+              :|
+              []
+            )
+            ( CVar ( Just ( PlainName [] "T" ) ) PlainVar )
+          )
+        )
+      , ( Explicit, CVar ( Just ( PlainName [] "t" ) ) PlainVar :| [], Nothing )
+      ]
+    )
+    ( CApps
+      ( CVar ( Just ( PlainName [] "f" ) ) PlainVar )
+      ( CApps
+        ( CVar ( Just ( PlainName [] "f" ) ) PlainVar )
+        ( CApps
+          ( CVar ( Just ( PlainName [] "f" ) ) PlainVar )
+          ( CVar
+            ( Just ( PlainName [] "t" ) )
+            PlainVar
+            :|
+            [ CVar ( Just ( PlainName [] "t" ) ) PlainVar ]
+          )
+          :|
+          [ CApps
+            ( CVar ( Just ( PlainName [] "f" ) ) PlainVar )
+            ( CVar
+              ( Just ( PlainName [] "t" ) )
+              PlainVar
+              :|
+              [ CVar ( Just ( PlainName [] "t" ) ) PlainVar ]
+            )
+          ]
+        )
+        :|
+        [ CVar ( Just ( PlainName [] "t" ) ) PlainVar ]
+      )
+    )
+  )
+]

@@ -1,0 +1,3 @@
+F : Π @{T : Type} (_ : Π (_ : T) (_ : T). T) (_ : T). T
+F := λ @{T : Type} (f : Π (_ : T) (_ : T). T) (t : T). f (f (f t t) (f t t)) t
+

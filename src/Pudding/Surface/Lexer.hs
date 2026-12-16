@@ -47,6 +47,7 @@ import qualified Data.Aeson as AE
 import Pudding.Types.Parser (SourceSpan (SourceSpan, spanEnd))
 import Control.Monad (join)
 import Data.Bifunctor (Bifunctor(first))
+import Pudding.Types.Structure (InterList(..), InterList1(..), Surround(..), un1InterList)
 
 instance NFData P.SourcePos where
   rnf a = seq a ()
@@ -69,6 +70,15 @@ demo = do
 infixr 3 /|\
 (/|\) :: Applicative m => m x -> m y -> m (x, y)
 (/|\) = liftA2 (,)
+
+parseInterList1 :: Tokenizer x -> Tokenizer y -> Tokenizer (InterList1 x y)
+parseInterList1 x y = build <$> x <*> some1 (y /|\ x)
+  where
+  build hd ((sep, mid) :| tl) = InterCons1 hd sep case tl of
+    [] -> InterEnd mid
+    keep : going -> un1InterList $ build mid (keep :| going)
+
+
 
 
 simpleParse :: Tokenizer t -> Text -> Either Text t
@@ -458,7 +468,7 @@ data Content
   -- | (the bracket *is not* included in the texts, but should be included
   -- | in the Name later). Note that some operators like `,` may be parsed
   -- | as user operators inside brackets
-  | Bracketed ![Text] !Text (NonEmpty ([Token], Text))
+  | Bracketed ![Text] !(InterList1 Text [Token])
 
   | Parens ![Token]
   | Braces ![Token]
@@ -735,8 +745,9 @@ tokenize1 = tokenizeWrapper $ asum
     , Splote <$> (is "$" pOP *> qualifier) <*> pNAME <*>
         (pB "[" *> tokenize <* pB "]")
     -- Bracketed operators
-    , reBracketed <$> qualifier <*> (pOP <|> mempty) <*>
-        some1 ((bB "[" /|\ tokenize /|\ bB "]") /|\ (pOP <|> mempty))
+    , reBracketed <$> qualifier <*> parseInterList1
+        (pOP <|> mempty)
+        (bB "[" /|\ tokenize /|\ bB "]")
     -- Variable names, qualified or with index/level (but not both)
     , uncurry VariableName <$> anyVariableName
     -- Plain operators and distfix operators
@@ -770,17 +781,17 @@ tokenize1 = tokenizeWrapper $ asum
     ]
   ]
   where
-  reBracketed :: [Text] -> Text -> NonEmpty ((Text, ([Token], Text)), Text) -> Content
-  reBracketed qual pre rest = uncurry (Bracketed qual) (curry spread pre rest)
+  reBracketed :: [Text] -> InterList1 Text (Text, ([Token], Text)) -> Content
+  reBracketed qual = Bracketed qual . spread
 
   -- Spread the bracketing x and y to their neighbors
-  spread :: (Text, NonEmpty ((Text, ([Token], Text)), Text)) -> (Text, NonEmpty ([Token], Text))
-  spread (pre, ((x, (d, y)), mid0) :| more) =
+  spread :: InterList1 Text (Text, ([Token], Text)) -> InterList1 Text [Token]
+  spread (InterCons1 pre (x, (d, y)) more) =
     let
-      (mid, rest) = case more of
-        [] -> (y <> mid0, [])
-        hd : tl -> spread (y <> mid0, hd :| tl) <&> toList
-    in (pre <> x, (d, mid) :| rest)
+      rest = case more of
+        InterEnd mid0 -> InterEnd (y <> mid0)
+        InterCons mid0 hd tl -> un1InterList $ spread (InterCons1 (y <> mid0) hd tl)
+    in InterCons1 (pre <> x) d rest
 
 parseVariable :: Text -> Either Text (Maybe NameForm, VariableDB)
 parseVariable = simpleParse anyVariableName
@@ -896,19 +907,24 @@ anyNameForm qual = longestOf
 
 compoundName :: Tokenizer (NonEmpty Text)
 compoundName = do
+  -- FIXME: leading and trailing underscores not working?
   let
-    part = asum
+    part start = asum
       [ (True,) <$> pNAME
-      , (False,) <$> pOP
+      , (False,) <$> (if start then bB "_" <|> mempty else mempty) <> pOP
       , (False,) <$> pNUM
       ]
     sep = pB "_" <|> pB "·"
+    addFinal x (y :| []) = x <> y :| []
+    addFinal x (y :| (z : zs)) = y :| toList (addFinal x (z :| zs))
   parts <- liftA2 (:|)
-    do part <* sep
-    do P.sepBy1 part sep
+    do part True <* sep
+    do P.sepBy1 (part False) sep
+  final <- bB "_" <|> mempty
   if any fst parts
-    then pure $ snd <$> parts
+    then pure $ addFinal final $ snd <$> parts
     else error "Compound name requires one part to be a name"
+
 
 type Parser r = forall u m. Monad m => P.ParsecT [Token] u m r
 

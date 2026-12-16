@@ -1,0 +1,495 @@
+[
+    [
+        "F",
+        [
+            {
+                "contents": [
+                    [
+                        [
+                            "Implicit",
+                            [
+                                {
+                                    "contents": [
+                                        {
+                                            "contents": [
+                                                [],
+                                                "T"
+                                            ],
+                                            "tag": "PlainName"
+                                        },
+                                        {
+                                            "tag": "PlainVar"
+                                        }
+                                    ],
+                                    "tag": "CVar"
+                                }
+                            ],
+                            {
+                                "tag": "CUniv"
+                            }
+                        ],
+                        [
+                            "Explicit",
+                            [
+                                {
+                                    "tag": "CPlaceholder"
+                                }
+                            ],
+                            {
+                                "contents": [
+                                    [
+                                        [
+                                            "Explicit",
+                                            [
+                                                {
+                                                    "tag": "CPlaceholder"
+                                                }
+                                            ],
+                                            {
+                                                "contents": [
+                                                    {
+                                                        "contents": [
+                                                            [],
+                                                            "T"
+                                                        ],
+                                                        "tag": "PlainName"
+                                                    },
+                                                    {
+                                                        "tag": "PlainVar"
+                                                    }
+                                                ],
+                                                "tag": "CVar"
+                                            }
+                                        ],
+                                        [
+                                            "Explicit",
+                                            [
+                                                {
+                                                    "tag": "CPlaceholder"
+                                                }
+                                            ],
+                                            {
+                                                "contents": [
+                                                    {
+                                                        "contents": [
+                                                            [],
+                                                            "T"
+                                                        ],
+                                                        "tag": "PlainName"
+                                                    },
+                                                    {
+                                                        "tag": "PlainVar"
+                                                    }
+                                                ],
+                                                "tag": "CVar"
+                                            }
+                                        ]
+                                    ],
+                                    {
+                                        "contents": [
+                                            {
+                                                "contents": [
+                                                    [],
+                                                    "T"
+                                                ],
+                                                "tag": "PlainName"
+                                            },
+                                            {
+                                                "tag": "PlainVar"
+                                            }
+                                        ],
+                                        "tag": "CVar"
+                                    }
+                                ],
+                                "tag": "CPi"
+                            }
+                        ],
+                        [
+                            "Explicit",
+                            [
+                                {
+                                    "tag": "CPlaceholder"
+                                }
+                            ],
+                            {
+                                "contents": [
+                                    {
+                                        "contents": [
+                                            [],
+                                            "T"
+                                        ],
+                                        "tag": "PlainName"
+                                    },
+                                    {
+                                        "tag": "PlainVar"
+                                    }
+                                ],
+                                "tag": "CVar"
+                            }
+                        ]
+                    ],
+                    {
+                        "contents": [
+                            {
+                                "contents": [
+                                    [],
+                                    "T"
+                                ],
+                                "tag": "PlainName"
+                            },
+                            {
+                                "tag": "PlainVar"
+                            }
+                        ],
+                        "tag": "CVar"
+                    }
+                ],
+                "tag": "CPi"
+            },
+            {
+                "contents": [
+                    [
+                        [
+                            "Implicit",
+                            [
+                                {
+                                    "contents": [
+                                        {
+                                            "contents": [
+                                                [],
+                                                "T"
+                                            ],
+                                            "tag": "PlainName"
+                                        },
+                                        {
+                                            "tag": "PlainVar"
+                                        }
+                                    ],
+                                    "tag": "CVar"
+                                }
+                            ],
+                            {
+                                "tag": "CUniv"
+                            }
+                        ],
+                        [
+                            "Explicit",
+                            [
+                                {
+                                    "contents": [
+                                        {
+                                            "contents": [
+                                                [],
+                                                "f"
+                                            ],
+                                            "tag": "PlainName"
+                                        },
+                                        {
+                                            "tag": "PlainVar"
+                                        }
+                                    ],
+                                    "tag": "CVar"
+                                }
+                            ],
+                            {
+                                "contents": [
+                                    [
+                                        [
+                                            "Explicit",
+                                            [
+                                                {
+                                                    "tag": "CPlaceholder"
+                                                }
+                                            ],
+                                            {
+                                                "contents": [
+                                                    {
+                                                        "contents": [
+                                                            [],
+                                                            "T"
+                                                        ],
+                                                        "tag": "PlainName"
+                                                    },
+                                                    {
+                                                        "tag": "PlainVar"
+                                                    }
+                                                ],
+                                                "tag": "CVar"
+                                            }
+                                        ],
+                                        [
+                                            "Explicit",
+                                            [
+                                                {
+                                                    "tag": "CPlaceholder"
+                                                }
+                                            ],
+                                            {
+                                                "contents": [
+                                                    {
+                                                        "contents": [
+                                                            [],
+                                                            "T"
+                                                        ],
+                                                        "tag": "PlainName"
+                                                    },
+                                                    {
+                                                        "tag": "PlainVar"
+                                                    }
+                                                ],
+                                                "tag": "CVar"
+                                            }
+                                        ]
+                                    ],
+                                    {
+                                        "contents": [
+                                            {
+                                                "contents": [
+                                                    [],
+                                                    "T"
+                                                ],
+                                                "tag": "PlainName"
+                                            },
+                                            {
+                                                "tag": "PlainVar"
+                                            }
+                                        ],
+                                        "tag": "CVar"
+                                    }
+                                ],
+                                "tag": "CPi"
+                            }
+                        ],
+                        [
+                            "Explicit",
+                            [
+                                {
+                                    "contents": [
+                                        {
+                                            "contents": [
+                                                [],
+                                                "t"
+                                            ],
+                                            "tag": "PlainName"
+                                        },
+                                        {
+                                            "tag": "PlainVar"
+                                        }
+                                    ],
+                                    "tag": "CVar"
+                                }
+                            ],
+                            {
+                                "contents": [
+                                    {
+                                        "contents": [
+                                            [],
+                                            "T"
+                                        ],
+                                        "tag": "PlainName"
+                                    },
+                                    {
+                                        "tag": "PlainVar"
+                                    }
+                                ],
+                                "tag": "CVar"
+                            }
+                        ]
+                    ],
+                    {
+                        "contents": [
+                            {
+                                "contents": [
+                                    {
+                                        "contents": [
+                                            {
+                                                "contents": [
+                                                    [],
+                                                    "f"
+                                                ],
+                                                "tag": "PlainName"
+                                            },
+                                            {
+                                                "tag": "PlainVar"
+                                            }
+                                        ],
+                                        "tag": "CVar"
+                                    },
+                                    [
+                                        {
+                                            "contents": [
+                                                {
+                                                    "contents": [
+                                                        {
+                                                            "contents": [
+                                                                {
+                                                                    "contents": [
+                                                                        [],
+                                                                        "f"
+                                                                    ],
+                                                                    "tag": "PlainName"
+                                                                },
+                                                                {
+                                                                    "tag": "PlainVar"
+                                                                }
+                                                            ],
+                                                            "tag": "CVar"
+                                                        },
+                                                        [
+                                                            {
+                                                                "contents": [
+                                                                    {
+                                                                        "contents": [
+                                                                            {
+                                                                                "contents": [
+                                                                                    {
+                                                                                        "contents": [
+                                                                                            [],
+                                                                                            "f"
+                                                                                        ],
+                                                                                        "tag": "PlainName"
+                                                                                    },
+                                                                                    {
+                                                                                        "tag": "PlainVar"
+                                                                                    }
+                                                                                ],
+                                                                                "tag": "CVar"
+                                                                            },
+                                                                            [
+                                                                                {
+                                                                                    "contents": [
+                                                                                        {
+                                                                                            "contents": [
+                                                                                                [],
+                                                                                                "t"
+                                                                                            ],
+                                                                                            "tag": "PlainName"
+                                                                                        },
+                                                                                        {
+                                                                                            "tag": "PlainVar"
+                                                                                        }
+                                                                                    ],
+                                                                                    "tag": "CVar"
+                                                                                }
+                                                                            ]
+                                                                        ],
+                                                                        "tag": "CApps"
+                                                                    },
+                                                                    [
+                                                                        {
+                                                                            "contents": [
+                                                                                {
+                                                                                    "contents": [
+                                                                                        [],
+                                                                                        "t"
+                                                                                    ],
+                                                                                    "tag": "PlainName"
+                                                                                },
+                                                                                {
+                                                                                    "tag": "PlainVar"
+                                                                                }
+                                                                            ],
+                                                                            "tag": "CVar"
+                                                                        }
+                                                                    ]
+                                                                ],
+                                                                "tag": "CApps"
+                                                            }
+                                                        ]
+                                                    ],
+                                                    "tag": "CApps"
+                                                },
+                                                [
+                                                    {
+                                                        "contents": [
+                                                            {
+                                                                "contents": [
+                                                                    {
+                                                                        "contents": [
+                                                                            {
+                                                                                "contents": [
+                                                                                    [],
+                                                                                    "f"
+                                                                                ],
+                                                                                "tag": "PlainName"
+                                                                            },
+                                                                            {
+                                                                                "tag": "PlainVar"
+                                                                            }
+                                                                        ],
+                                                                        "tag": "CVar"
+                                                                    },
+                                                                    [
+                                                                        {
+                                                                            "contents": [
+                                                                                {
+                                                                                    "contents": [
+                                                                                        [],
+                                                                                        "t"
+                                                                                    ],
+                                                                                    "tag": "PlainName"
+                                                                                },
+                                                                                {
+                                                                                    "tag": "PlainVar"
+                                                                                }
+                                                                            ],
+                                                                            "tag": "CVar"
+                                                                        }
+                                                                    ]
+                                                                ],
+                                                                "tag": "CApps"
+                                                            },
+                                                            [
+                                                                {
+                                                                    "contents": [
+                                                                        {
+                                                                            "contents": [
+                                                                                [],
+                                                                                "t"
+                                                                            ],
+                                                                            "tag": "PlainName"
+                                                                        },
+                                                                        {
+                                                                            "tag": "PlainVar"
+                                                                        }
+                                                                    ],
+                                                                    "tag": "CVar"
+                                                                }
+                                                            ]
+                                                        ],
+                                                        "tag": "CApps"
+                                                    }
+                                                ]
+                                            ],
+                                            "tag": "CApps"
+                                        }
+                                    ]
+                                ],
+                                "tag": "CApps"
+                            },
+                            [
+                                {
+                                    "contents": [
+                                        {
+                                            "contents": [
+                                                [],
+                                                "t"
+                                            ],
+                                            "tag": "PlainName"
+                                        },
+                                        {
+                                            "tag": "PlainVar"
+                                        }
+                                    ],
+                                    "tag": "CVar"
+                                }
+                            ]
+                        ],
+                        "tag": "CApps"
+                    }
+                ],
+                "tag": "CLambda"
+            }
+        ]
+    ]
+]

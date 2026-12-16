@@ -25,6 +25,7 @@ import qualified Pudding.Surface.Delaborator as Delab
 import GHC.IO (evaluate)
 import Control.DeepSeq (force)
 import Data.Vector.Internal.Check (HasCallStack)
+import Control.Comonad (Comonad(extract))
 
 (</>) :: Either x y -> Either x y -> Either x y
 Left _ </> v = v
@@ -68,7 +69,7 @@ precInfo = (assocOperators, precChains) where
 precTable :: PrecFrozen
 precTable = snd $ buildPrecTable precInfo
 
-parseSentence :: P.SourceName -> Text -> Either Text (Vector.Vector (PartOfSpeech CST))
+parseSentence :: P.SourceName -> Text -> Either Text CST
 parseSentence filename contents = do
   let lexed = runIdentity (P.runPT (L.lex <* P.eof) L.WHITESPACE filename contents)
   case lexed of
@@ -83,15 +84,14 @@ parseSentence filename contents = do
           case parsed of
             Left err -> do
               Left $ T.pack $ "Error at " <> err
-            Right (CSentence sentence) ->
-              Right $ Vector.fromList $ toList sentence
-            Right result -> Left $ "Not a sentence: " <> T.pack (show result)
+            Right cst ->
+              Right cst
 
 phrase :: Text -> CST
 phrase contents =
   case parseSentence "<phrase>" contents of
     Left err -> error $ T.unpack err
-    Right sentence -> phraseology precTable sentence
+    Right sentence -> extract $ phraseologize precTable sentence
 
 delab :: CST -> Text
 delab cst = Delab.format Delab.Plain $
@@ -116,38 +116,39 @@ badPhrase input = testCase ("Bad phrase: " <> T.unpack input) do
 
 surfaceTest :: TestSuite
 surfaceTest = TestSuite "SurfaceTest" do
-  testDelab "x + y * z" "((:+:) x ((:*:) y z))"
-  testDelab "x + y + z" "((:+:) ((:+:) x y) z)"
-  testDelab "x * y + z" "((:+:) ((:*:) x y) z)"
-  testDelab "x * y * z" "((:*:) ((:*:) x y) z)"
-  testDelab "x + y - z" "((:-:) ((:+:) x y) z)"
-  testDelab "x + - y" "((:+:) x ((-:) y))"
+  testDelab "x + y * z" "(:+:) x ((:*:) y z)"
+  testDelab "x + y + z" "(:+:) ((:+:) x y) z"
+  testDelab "x * y + z" "(:+:) ((:*:) x y) z"
+  testDelab "x * y * z" "(:*:) ((:*:) x y) z"
+  testDelab "x + y - z" "(:-:) ((:+:) x y) z"
+  testDelab "x + - y" "(:+:) x ((-:) y)"
+  testEquiv "x + - y" "x + (-y)"
 
-  testDelab "+x^2" "((:+:) ((:^:) x 2))"
-  testDelab "+x^2 - 5*x" "((:-:) ((:+:) ((:^:) x 2)) ((:*:) 5 x))"
-  testDelab "+x^2 + 5*x" "((:+:) ((:+:) ((:^:) x 2)) ((:*:) 5 x))"
-  testDelab "x^2 - 5*x + 12*10^2" "((:+:) ((:-:) ((:^:) x 2) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2)))"
-  testDelab "+x^2 + 12*10^2" "((:+:) ((:+:) ((:^:) x 2)) ((:*:) 12 ((:^:) 10 2)))"
-  testDelab "+x^2 - 5*x + 12*10^2" "((:+:) ((:-:) ((:+:) ((:^:) x 2)) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2)))"
+  testDelab "+x^2" "(:+:) ((:^:) x 2)"
+  testDelab "+x^2 - 5*x" "(:-:) ((:+:) ((:^:) x 2)) ((:*:) 5 x)"
+  testDelab "+x^2 + 5*x" "(:+:) ((:+:) ((:^:) x 2)) ((:*:) 5 x)"
+  testDelab "x^2 - 5*x + 12*10^2" "(:+:) ((:-:) ((:^:) x 2) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
+  testDelab "+x^2 + 12*10^2" "(:+:) ((:+:) ((:^:) x 2)) ((:*:) 12 ((:^:) 10 2))"
+  testDelab "+x^2 - 5*x + 12*10^2" "(:+:) ((:-:) ((:+:) ((:^:) x 2)) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
 
   testDelab
     "x * y * z :if: cond x y z :else: m o + n o"
-    "((:if:else:) ((:*:) ((:*:) x y) z) (cond x y z) ((:+:) (m o) (n o)))"
+    "(:if:else:) ((:*:) ((:*:) x y) z) (cond x y z) ((:+:) (m o) (n o))"
   testDelab
     "if: cond x y :then: x :else: y"
-    "((if:then:else:) (cond x y) x y)"
+    "(if:then:else:) (cond x y) x y"
   testDelab
     "if: cond x y :then: x :else: if: cond y z :then: y :else: z"
-    "((if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z))"
+    "(if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z)"
   -- testDelab
   --   "if: cond x y :then: if: cond y z :then: z :else: y :else: z"
-  --   "((if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z))"
+  --   "(if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z)"
 
-  -- testDelab "~n z" "((~:) n z)"
-  -- testDelab "n ~z" "(n ((~:) z))"
+  -- testDelab "~n z" "(~:) n z"
+  -- testDelab "n ~z" "n ((~:) z)"
 
-  -- testDelab "cond x ~y z" "(cond x ((~:) y) z)"
-  -- testDelab "~f m!" "((~:) f ((:!) m))"
+  -- testDelab "cond x ~y z" "cond x ((~:) y) z"
+  -- testDelab "~f m!" "(~:) f ((:!) m)"
 
   badPhrase "~w!"
   badPhrase "if: b :else: y"

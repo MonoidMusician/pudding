@@ -1,0 +1,487 @@
+[
+    [
+        "F",
+        {
+            "contents": [
+                3,
+                {
+                    "contents": [
+                        {
+                            "metaVars": [],
+                            "sourcePos": []
+                        },
+                        "Implicit",
+                        {
+                            "contents": {
+                                "allNames": [
+                                    "T"
+                                ],
+                                "chosenName": "T"
+                            },
+                            "tag": "BVar"
+                        },
+                        {
+                            "contents": [
+                                {
+                                    "metaVars": [],
+                                    "sourcePos": []
+                                },
+                                {
+                                    "uLevel": 4,
+                                    "uStage": 5
+                                }
+                            ],
+                            "tag": "TUniv"
+                        },
+                        {
+                            "contents": [
+                                {
+                                    "metaVars": [],
+                                    "sourcePos": []
+                                },
+                                "Explicit",
+                                {
+                                    "contents": {
+                                        "allNames": [
+                                            "f"
+                                        ],
+                                        "chosenName": "f"
+                                    },
+                                    "tag": "BVar"
+                                },
+                                {
+                                    "contents": [
+                                        {
+                                            "metaVars": [],
+                                            "sourcePos": []
+                                        },
+                                        "Explicit",
+                                        {
+                                            "contents": {
+                                                "allNames": [
+                                                    "t0"
+                                                ],
+                                                "chosenName": "t0"
+                                            },
+                                            "tag": "BVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                0
+                                            ],
+                                            "tag": "TVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                "Explicit",
+                                                {
+                                                    "contents": {
+                                                        "allNames": [
+                                                            "t1"
+                                                        ],
+                                                        "chosenName": "t1"
+                                                    },
+                                                    "tag": "BVar"
+                                                },
+                                                {
+                                                    "contents": [
+                                                        {
+                                                            "metaVars": [],
+                                                            "sourcePos": []
+                                                        },
+                                                        1
+                                                    ],
+                                                    "tag": "TVar"
+                                                },
+                                                {
+                                                    "contents": [
+                                                        {
+                                                            "metaVars": [],
+                                                            "sourcePos": []
+                                                        },
+                                                        2
+                                                    ],
+                                                    "tag": "TVar"
+                                                }
+                                            ],
+                                            "tag": "TPi"
+                                        }
+                                    ],
+                                    "tag": "TPi"
+                                },
+                                {
+                                    "contents": [
+                                        {
+                                            "metaVars": [],
+                                            "sourcePos": []
+                                        },
+                                        "Explicit",
+                                        {
+                                            "contents": {
+                                                "allNames": [
+                                                    "t"
+                                                ],
+                                                "chosenName": "t"
+                                            },
+                                            "tag": "BVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                1
+                                            ],
+                                            "tag": "TVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                2
+                                            ],
+                                            "tag": "TVar"
+                                        }
+                                    ],
+                                    "tag": "TPi"
+                                }
+                            ],
+                            "tag": "TPi"
+                        }
+                    ],
+                    "tag": "TPi"
+                },
+                {
+                    "contents": [
+                        {
+                            "metaVars": [],
+                            "sourcePos": []
+                        },
+                        "Implicit",
+                        {
+                            "contents": {
+                                "allNames": [
+                                    "T"
+                                ],
+                                "chosenName": "T"
+                            },
+                            "tag": "BVar"
+                        },
+                        {
+                            "contents": [
+                                {
+                                    "metaVars": [],
+                                    "sourcePos": []
+                                },
+                                {
+                                    "uLevel": 4,
+                                    "uStage": 5
+                                }
+                            ],
+                            "tag": "TUniv"
+                        },
+                        {
+                            "contents": [
+                                {
+                                    "metaVars": [],
+                                    "sourcePos": []
+                                },
+                                "Explicit",
+                                {
+                                    "contents": {
+                                        "allNames": [
+                                            "f"
+                                        ],
+                                        "chosenName": "f"
+                                    },
+                                    "tag": "BVar"
+                                },
+                                {
+                                    "contents": [
+                                        {
+                                            "metaVars": [],
+                                            "sourcePos": []
+                                        },
+                                        "Explicit",
+                                        {
+                                            "contents": {
+                                                "allNames": [
+                                                    "t0"
+                                                ],
+                                                "chosenName": "t0"
+                                            },
+                                            "tag": "BVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                0
+                                            ],
+                                            "tag": "TVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                "Explicit",
+                                                {
+                                                    "contents": {
+                                                        "allNames": [
+                                                            "t1"
+                                                        ],
+                                                        "chosenName": "t1"
+                                                    },
+                                                    "tag": "BVar"
+                                                },
+                                                {
+                                                    "contents": [
+                                                        {
+                                                            "metaVars": [],
+                                                            "sourcePos": []
+                                                        },
+                                                        1
+                                                    ],
+                                                    "tag": "TVar"
+                                                },
+                                                {
+                                                    "contents": [
+                                                        {
+                                                            "metaVars": [],
+                                                            "sourcePos": []
+                                                        },
+                                                        2
+                                                    ],
+                                                    "tag": "TVar"
+                                                }
+                                            ],
+                                            "tag": "TPi"
+                                        }
+                                    ],
+                                    "tag": "TPi"
+                                },
+                                {
+                                    "contents": [
+                                        {
+                                            "metaVars": [],
+                                            "sourcePos": []
+                                        },
+                                        "Explicit",
+                                        {
+                                            "contents": {
+                                                "allNames": [
+                                                    "t"
+                                                ],
+                                                "chosenName": "t"
+                                            },
+                                            "tag": "BVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                1
+                                            ],
+                                            "tag": "TVar"
+                                        },
+                                        {
+                                            "contents": [
+                                                {
+                                                    "metaVars": [],
+                                                    "sourcePos": []
+                                                },
+                                                "Explicit",
+                                                {
+                                                    "contents": [
+                                                        {
+                                                            "metaVars": [],
+                                                            "sourcePos": []
+                                                        },
+                                                        "Explicit",
+                                                        {
+                                                            "contents": [
+                                                                {
+                                                                    "metaVars": [],
+                                                                    "sourcePos": []
+                                                                },
+                                                                1
+                                                            ],
+                                                            "tag": "TVar"
+                                                        },
+                                                        {
+                                                            "contents": [
+                                                                {
+                                                                    "metaVars": [],
+                                                                    "sourcePos": []
+                                                                },
+                                                                "Explicit",
+                                                                {
+                                                                    "contents": [
+                                                                        {
+                                                                            "metaVars": [],
+                                                                            "sourcePos": []
+                                                                        },
+                                                                        "Explicit",
+                                                                        {
+                                                                            "contents": [
+                                                                                {
+                                                                                    "metaVars": [],
+                                                                                    "sourcePos": []
+                                                                                },
+                                                                                1
+                                                                            ],
+                                                                            "tag": "TVar"
+                                                                        },
+                                                                        {
+                                                                            "contents": [
+                                                                                {
+                                                                                    "metaVars": [],
+                                                                                    "sourcePos": []
+                                                                                },
+                                                                                "Explicit",
+                                                                                {
+                                                                                    "contents": [
+                                                                                        {
+                                                                                            "metaVars": [],
+                                                                                            "sourcePos": []
+                                                                                        },
+                                                                                        "Explicit",
+                                                                                        {
+                                                                                            "contents": [
+                                                                                                {
+                                                                                                    "metaVars": [],
+                                                                                                    "sourcePos": []
+                                                                                                },
+                                                                                                1
+                                                                                            ],
+                                                                                            "tag": "TVar"
+                                                                                        },
+                                                                                        {
+                                                                                            "contents": [
+                                                                                                {
+                                                                                                    "metaVars": [],
+                                                                                                    "sourcePos": []
+                                                                                                },
+                                                                                                0
+                                                                                            ],
+                                                                                            "tag": "TVar"
+                                                                                        }
+                                                                                    ],
+                                                                                    "tag": "TApp"
+                                                                                },
+                                                                                {
+                                                                                    "contents": [
+                                                                                        {
+                                                                                            "metaVars": [],
+                                                                                            "sourcePos": []
+                                                                                        },
+                                                                                        0
+                                                                                    ],
+                                                                                    "tag": "TVar"
+                                                                                }
+                                                                            ],
+                                                                            "tag": "TApp"
+                                                                        }
+                                                                    ],
+                                                                    "tag": "TApp"
+                                                                },
+                                                                {
+                                                                    "contents": [
+                                                                        {
+                                                                            "metaVars": [],
+                                                                            "sourcePos": []
+                                                                        },
+                                                                        "Explicit",
+                                                                        {
+                                                                            "contents": [
+                                                                                {
+                                                                                    "metaVars": [],
+                                                                                    "sourcePos": []
+                                                                                },
+                                                                                "Explicit",
+                                                                                {
+                                                                                    "contents": [
+                                                                                        {
+                                                                                            "metaVars": [],
+                                                                                            "sourcePos": []
+                                                                                        },
+                                                                                        1
+                                                                                    ],
+                                                                                    "tag": "TVar"
+                                                                                },
+                                                                                {
+                                                                                    "contents": [
+                                                                                        {
+                                                                                            "metaVars": [],
+                                                                                            "sourcePos": []
+                                                                                        },
+                                                                                        0
+                                                                                    ],
+                                                                                    "tag": "TVar"
+                                                                                }
+                                                                            ],
+                                                                            "tag": "TApp"
+                                                                        },
+                                                                        {
+                                                                            "contents": [
+                                                                                {
+                                                                                    "metaVars": [],
+                                                                                    "sourcePos": []
+                                                                                },
+                                                                                0
+                                                                            ],
+                                                                            "tag": "TVar"
+                                                                        }
+                                                                    ],
+                                                                    "tag": "TApp"
+                                                                }
+                                                            ],
+                                                            "tag": "TApp"
+                                                        }
+                                                    ],
+                                                    "tag": "TApp"
+                                                },
+                                                {
+                                                    "contents": [
+                                                        {
+                                                            "metaVars": [],
+                                                            "sourcePos": []
+                                                        },
+                                                        0
+                                                    ],
+                                                    "tag": "TVar"
+                                                }
+                                            ],
+                                            "tag": "TApp"
+                                        }
+                                    ],
+                                    "tag": "TLambda"
+                                }
+                            ],
+                            "tag": "TLambda"
+                        }
+                    ],
+                    "tag": "TLambda"
+                }
+            ],
+            "tag": "DefnGlobal"
+        }
+    ]
+]

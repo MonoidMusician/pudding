@@ -82,12 +82,12 @@ Some of them are more tied together, forming a category or at least having inter
         l ||| r := dimap identity (either identity identity) (l \!/ r)
 
     ''| Combine two profunctor gadgets with the `These` tensor.
-    @class Subjuxt
+    @class Veljuxt
         _ : Conjuxt
         _ : Disjuxt
 
         ''| The idea is that this is like `(l /!\ r) \!/ l \!/ r`, but preferably optimized in some way.
-        @(name subjuxt2)
+        @(name veljuxt2)
         @(prec = (:/!\:))
         @(infixr)
         (:/!/:) @{U&X&V&Y} : P U X -> P V Y -> P (U /\\/ V) (X /\\/ Y)
@@ -95,7 +95,7 @@ Some of them are more tied together, forming a category or at least having inter
         l /!/ r := l /! punit !/ r
 
         ''| This inserts the separator between the conjoined elements, `(l /! s !\ r) \!/ l \!/ r`, not between the disjoined.
-        @(name subjuxt2_sep)
+        @(name veljuxt2_sep)
         @(prec = (:/!/:))
         (:/!:!/:) @{U&X&V&Y} : P U X -> P Unit Unit -> P V Y -> P (U //\\ V) (X //\\ Y)
 
@@ -205,7 +205,7 @@ Some of them are more tied together, forming a category or at least having inter
         traverseP @{F, _ : Traversable Lawful F} @{X&Y} : P X Y -> P (F X) (F Y)
 
     @class Wander1
-        _ : Subjuxt
+        _ : Veljuxt
         traverse1P @{F, _ : Traversable1 Lawful F} @{X&Y} : P X Y -> P (F X) (F Y)
 
     @class Wonder
