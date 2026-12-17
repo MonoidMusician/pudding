@@ -36,7 +36,7 @@ import qualified Data.Map as Map
 import Data.Functor (void)
 import qualified Data.List as List
 import Data.Maybe (fromMaybe)
-import Pudding.Core.Printer (Style (Ansi), formatCoreWithSpan)
+import Pudding.Core.Printer (formatCoreWithSpan)
 import qualified Data.Text as T
 import GHC.Stack (HasCallStack)
 import qualified Pudding.Types.Stack as Stack
@@ -122,7 +122,7 @@ doPrj e prj = error $ mconcat
       NField _ _ -> "Field"
   , ":"
   -- FIXME: no scope available, indices will be wrong
-  , "\n", T.unpack $ formatCoreWithSpan Ansi $ quote (ctxOfSize freshGlobals 100) e
+  , "\n", T.unpack $ formatCoreWithSpan $ quote (ctxOfSize freshGlobals 100) e
   ]
 
 doApp :: HasCallStack => "fun" @:: Eval -> "arg" @:: Eval -> Eval

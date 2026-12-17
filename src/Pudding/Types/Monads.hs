@@ -134,7 +134,7 @@ bindClosure bdr body = do
 printCore :: Scoping m => Term -> m Text
 printCore term = do
   depth <- ctxDepth
-  pure $ Printer.formatCoreFrom Printer.Plain depth term
+  pure $ Printer.formatCoreFrom Printer.PlainText depth term
 
 class Scoping m => Evaling m where
   eval  :: HasCallStack => Term -> m Eval

@@ -1,7 +1,10 @@
 [ Number "3"
 , Bracketed
   []
-  "+["
-  ( ( [ Number "+4", QualifiedOp ( PlainOp [] "+" ) ], "]" ) :| [] )
+  ( InterCons1
+    "+["
+    [ Number "+4", QualifiedOp ( PlainOp [] "+" ) ]
+    ( InterEnd "]" )
+  )
 , Number "+5"
 ]

@@ -13,7 +13,7 @@ import Control.Monad.Identity (Identity (runIdentity))
 import Control.Monad.IO.Class (liftIO)
 import Data.Show.Reshow (reshow)
 import qualified Pudding.Surface.Elaborator as Elab
-import Pudding.Core.Printer (Style(..), formatCore)
+import Pudding.Core.Printer (OutputStyle(..), formatCore)
 import GHC.IO (catch)
 import GHC.Exception (SomeException)
 import qualified Pudding.Surface.Delaborator as D
@@ -41,7 +41,7 @@ surfaceToCore filename contents = do
               Right expr -> do
                 tbl <- initTable
                 term <- Elab.runElabScoped tbl (Elab.elab Nothing expr)
-                pure $ Right $ formatCore Plain term
+                pure $ Right $ formatCore PlainText term
     \(err :: SomeException) -> pure $ Left $ T.pack $ show err
 
 demo :: IO ()
@@ -77,12 +77,12 @@ demoFile filename = do
                 TIO.putStrLn $ reshow $ fst <$> modul
                 for_ modul \(mname, thingy) -> case (mname, thingy) of
                   (Just name, DefnGlobal (GlobalDefn _ (GlobalTerm ty _) (GlobalTerm tm _))) -> do
-                    -- TIO.putStrLn $ nameText name <> " : " <> formatCore Ansi ty
-                    -- TIO.putStrLn $ nameText name <> " := " <> formatCore Ansi tm
+                    -- TIO.putStrLn $ nameText name <> " : " <> formatCore AsAnsi ty
+                    -- TIO.putStrLn $ nameText name <> " := " <> formatCore AsAnsi tm
                     TIO.putStrLn $ nameText name <> " : " <> do
-                      D.format D.Ansi $ D.printCST (D.runDelab $ D.delab tm) D.atTop
+                      D.format D.AsAnsi $ D.printCST (D.runDelab $ D.delab tm) D.atTop
                     TIO.putStrLn $ nameText name <> " := " <> do
-                      D.format D.Ansi $ D.printCST (D.runDelab $ D.delab ty) D.atTop
+                      D.format D.AsAnsi $ D.printCST (D.runDelab $ D.delab ty) D.atTop
                   _ -> pure ()
     \(err :: SomeException) -> TIO.putStrLn $ T.pack $ show err
 
@@ -111,13 +111,13 @@ demoREPL = do
                 tbl <- initTable
                 (tm, tyT) <- Elab.runElabScoped tbl do
                   tm <- Elab.elab Nothing cst
-                  _ <- liftIO $ TIO.putStrLn $ formatCore Ansi tm
+                  _ <- liftIO $ TIO.putStrLn $ formatCore AsAnsi tm
                   tyE <- M.validate tm
                   tyT <- M.quote tyE
                   pure (tm, tyT)
-                TIO.putStrLn $ formatCore Ansi tyT
-                TIO.putStrLn $ D.format D.Ansi $ D.printCST (D.runDelab $ D.delab tm) D.atTop
-                TIO.putStrLn $ D.format D.Ansi $ D.printCST (D.runDelab $ D.delab tyT) D.atTop
+                TIO.putStrLn $ formatCore AsAnsi tyT
+                TIO.putStrLn $ D.format D.AsAnsi $ D.printCST (D.runDelab $ D.delab tm) D.atTop
+                TIO.putStrLn $ D.format D.AsAnsi $ D.printCST (D.runDelab $ D.delab tyT) D.atTop
               (_, Right decl) -> do
                 TIO.putStrLn $ reshow decl
     \(err :: SomeException) -> TIO.putStrLn $ T.pack $ show err

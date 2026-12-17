@@ -1,10 +1,12 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
-module Pudding.Core.Printer where
+module Pudding.Core.Printer
+  ( module Pudding.Core.Printer
+  , module ReExports
+  ) where
 
 import Prettyprinter qualified as Doc
 
 import Pudding.Core.Types
-import Prettyprinter.Render.Text (renderStrict)
 import qualified Prettyprinter.Render.Terminal as Ansi
 import Data.Foldable (fold)
 import Data.Functor ((<&>))
@@ -17,47 +19,27 @@ import Text.Parsec.Pos (sourceLine, sourceColumn)
 import Pudding.Types.Parser (SourceSpan(SourceSpan))
 import qualified Data.Set as Set
 import Data.List (intercalate)
+import qualified Pudding.Types.Rich as Rich
+import Pudding.Types.Rich hiding (Printer)
+import qualified Pudding.Types.Rich as ReExports
 
 type Print = Doc.Doc Ansi.AnsiStyle
-type Printer = PrinterState -> Print
-
-data PrinterState = PS
-  { psRainbow :: Int
-  , psDepth :: Int
-  }
-
-data Style = Ansi | Plain
-
-rainbow :: Int -> Print -> Print
-rainbow i = Doc.annotate $ Ansi.color $ colors !! (i `mod` 6)
-  where colors = [Ansi.Red, Ansi.Green, Ansi.Yellow, Ansi.Blue, Ansi.Magenta, Ansi.Cyan]
-
-format :: Style -> Print -> Text
-format Plain = renderStrict . Doc.layoutPretty Doc.defaultLayoutOptions
-format Ansi = Ansi.renderStrict . Doc.layoutPretty Doc.defaultLayoutOptions
+type Printer = Rich.Printer ()
 
 sexp :: [Printer] -> Printer
-sexp fs (PS i ctx) = Doc.hang 1 (clr "(" <> spaced fs i' <> clr ")")
-  where
-  i' = PS (i + 1) ctx
-  clr = rainbow i
-
-spaced :: [i -> Doc.Doc ann] -> (i -> Doc.Doc ann)
-spaced [] = mempty
-spaced [x] = x
-spaced (x : y : zs) = x <> const Doc.softline <> spaced (y : zs)
+sexp fs ctx = Doc.hang 1 (wrapRainbow "(" ")" (spaced fs) ctx)
 
 bound :: Binder -> (Term -> Printer) -> (ScopedTerm -> Printer)
-bound _ f (Scoped term) (PS i depth) = f term (PS i (depth + 1))
+bound _ f (Scoped term) ctx = f term (ctx { psDepth = psDepth ctx + 1 })
 
-formatCore :: Style -> Term -> Text
-formatCore style term = format style $ printCore term (PS 0 Nil)
+formatCore :: OutputStyle -> Term -> Text
+formatCore style term = format style $ printCore term psU
 
-formatCoreFrom :: Style -> Int -> Term -> Text
-formatCoreFrom style depth term = format style $ printCore term (PS 0 depth)
+formatCoreFrom :: OutputStyle -> Int -> Term -> Text
+formatCoreFrom style depth term = format style $ printCore term $ psU { psDepth = depth }
 
-formatCoreWithSpan :: Style -> Term -> Text
-formatCoreWithSpan style term = format style $ withSpan printCore term (PS 0 Nil)
+formatCoreWithSpan :: Term -> Text
+formatCoreWithSpan term = format PlainText $ withSpan printCore term psU
 
 withSpan :: (Term -> Printer) -> Term -> Printer
 withSpan main term = fold
@@ -72,8 +54,8 @@ withSpan main term = fold
 
 printCore :: Term -> Printer
 printCore = \case
-  TVar _m idx -> \(PS _ ctx) -> fold
-    [ "_" <> Doc.pretty (level ctx idx)
+  TVar _m idx -> \ctx -> fold
+    [ "_" <> Doc.pretty (level (psDepth ctx) idx)
     -- , "." <> Doc.pretty idx
     ]
   TGlobal _m name -> pure $ Doc.pretty name
@@ -89,7 +71,7 @@ printCore = \case
   TLambda _m p binder ty body -> sexp
     [ pure $ "λ" <> if p == Implicit then "?" else ""
     , sexp
-      [ \(PS _ ctx) -> "_" <> Doc.pretty ctx
+      [ \ctx -> "_" <> Doc.pretty (psDepth ctx)
       , printCore ty
       ]
     , pure Doc.hardline
@@ -98,7 +80,7 @@ printCore = \case
   TPi _m p binder ty body -> sexp
     [ pure $ "Π" <> if p == Implicit then "?" else ""
     , sexp
-      [ \(PS _ ctx) -> "_" <> Doc.pretty ctx
+      [ \ctx -> "_" <> Doc.pretty (psDepth ctx)
       , printCore ty
       ]
     , pure Doc.hardline
@@ -110,7 +92,7 @@ printCore = \case
   TSigma _m p binder ty body -> sexp
     [ pure $ "Σ" <> if p == Implicit then "?" else ""
     , sexp
-      [ \(PS _ ctx) -> "_" <> Doc.pretty ctx
+      [ \ctx -> "_" <> Doc.pretty (psDepth ctx)
       , printCore ty
       ]
     , pure Doc.hardline
@@ -140,7 +122,7 @@ printCore = \case
     sexp [ printCore tm, pure ":", printCore ty ]
   TLet _m binder ty defn body -> sexp
     [ pure "let"
-    , \(PS _ ctx) -> "_" <> Doc.pretty ctx
+    , \ctx -> "_" <> Doc.pretty (psDepth ctx)
     , pure ":", printCore ty
     , pure ":=", printCore defn
     , pure "in", bound binder printCore body

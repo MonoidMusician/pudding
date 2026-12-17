@@ -9,15 +9,16 @@
 -- | work for each binder in a composable way.
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 {-# LANGUAGE ApplicativeDo #-}
-module Pudding.Surface.Delaborator where
+module Pudding.Surface.Delaborator
+  ( module Pudding.Surface.Delaborator
+  , module ReExports
+  ) where
 
 import Prelude
 
 import Prettyprinter qualified as Doc
-import Prettyprinter.Render.Text (renderStrict)
-import qualified Prettyprinter.Render.Terminal as Ansi
 import Control.DeepSeq (NFData)
-import Data.Foldable (fold, toList)
+import Data.Foldable (fold)
 import Data.Functor ((<&>))
 import Data.Function ((&))
 import Data.Map (Map)
@@ -29,7 +30,7 @@ import Pudding.Types.Base (Plicit(..), type (@::), Fresh(..), Assoc(..), Variabl
 import Pudding.Types.Metadata (Meta(..))
 import Pudding.Types.Stack (Stack, Level(..), Index(Index), StackLike(size, (@@)), pattern Nil, pattern (:>))
 import Control.Monad.State.Strict (State, gets, modify', MonadState (state), runState)
-import Pudding.Core.Types (Term(..), Binder(..), ScopedTerm (Scoped), Eval(..), Neutral(..), NeutFocus(..), NeutPrj(..), Ctx)
+import Pudding.Core.Types (Term(..), Binder(..), ScopedTerm (Scoped), Eval(..), Neutral(..), NeutFocus(..), NeutPrj(..), Ctx, freshGlobals)
 import Pudding.Surface.Types (CST(..), CBinder, PartOfSpeech(..))
 import Data.Functor.Compose (Compose (Compose, getCompose))
 import Data.Traversable (for)
@@ -40,7 +41,6 @@ import Pudding.Surface.Lexer (NameForm (..))
 import Data.Maybe (fromMaybe)
 import qualified Pudding.Core.Printer as P
 import qualified Data.Text as T
-import Data.Monoid (Ap(Ap, getAp))
 import Data.Semigroup.Foldable (intercalateMap1)
 import Control.Monad.RWS.Strict (RWS, censor, MonadWriter (listen, tell), evalRWS)
 import Data.Set (Set)
@@ -48,6 +48,9 @@ import qualified Data.Set as S
 import Control.Applicative ((<|>))
 import Control.Applicative.Backwards (Backwards (forwards, Backwards))
 import qualified Data.Vector as Vector
+import qualified Pudding.Types.Rich as Rich
+import Pudding.Types.Rich hiding (Printer, parens, braces, brackets)
+import qualified Pudding.Types.Rich as ReExports
 
 
 type Delab = RWS DelabR DelabW DelabS
@@ -241,7 +244,7 @@ delab = \case
   TSplice _m tm -> CSplice <$> delab tm
   tm -> do
     c <- asks (size . ctx)
-    error $ "Unsupported delab: " <> T.unpack (P.format P.Plain (P.printCore tm (P.PS 0 c)))
+    error $ "Unsupported delab: " <> T.unpack (P.format P.PlainText (P.printCore tm (P.psU { P.psDepth = c })))
 
 apps :: CST -> [CST] -> CST
 apps t [] = t
@@ -256,57 +259,21 @@ coalesce t = t
 
 
 
-type Print = Doc.Doc Ansi.AnsiStyle
-type Printer = PrinterState -> Print
+type Printer = Rich.Printer Prec
 
-data PrinterState = PS
-  { psRainbow :: Int
-  , psDepth :: Int
-  , psPrec :: Prec
-  }
-
-atTop :: PrinterState
-atTop = PS 0 0 PrecMin
+atTop :: Rich.PrinterState Prec
+atTop = Rich.PS 0 0 freshGlobals PrecMin
 
 data Style = Ansi | Plain
 
-rainbow :: Int -> Print -> Print
-rainbow i = Doc.annotate $ Ansi.color $ colors !! (i `mod` 6)
-  where colors = [Ansi.Red, Ansi.Green, Ansi.Yellow, Ansi.Blue, Ansi.Magenta, Ansi.Cyan]
-
-format :: Style -> Print -> Text
-format Plain = renderStrict . Doc.layoutPretty Doc.defaultLayoutOptions
-format Ansi = Ansi.renderStrict . Doc.layoutPretty Doc.defaultLayoutOptions
-
-pretty :: forall a m ann. Doc.Pretty a => Applicative m => a -> m (Doc.Doc ann)
-pretty = pure . Doc.pretty
-
-lit :: forall m ann. Applicative m => Text -> m (Doc.Doc ann)
-lit = pretty @Text
-
-spaced :: forall f. Foldable f => f Printer -> Printer
-spaced = sepBy (pure Doc.softline)
-
-sepBy :: forall f. Foldable f => Printer -> f Printer -> Printer
-sepBy s ds0 = case toList ds0 of
-  [] -> pure mempty
-  (d : ds) -> getAp $ intercalateMap1 (Ap s) Ap (d :| ds)
-
-commas :: forall f. Foldable f => f Printer -> Printer
-commas = sepBy (pure Doc.comma)
-
-juxt :: forall f. Foldable f => f Printer -> Printer
-juxt = sepBy (pure mempty)
-
-parens :: forall f. Foldable f => f Printer -> Printer
+parens :: Printer -> Printer
 parens = wrap "(" ")"
 
-braces :: forall f. Foldable f => f Printer -> Printer
+braces :: Printer -> Printer
 braces = wrap "{" "}"
 
-wrap :: (Semigroup Printer, Foldable f) => Text -> Text -> f Printer -> Printer
-wrap s e inner = setPrec PrecMin $ juxt
-  [ lit s, spaced inner, lit e ]
+wrap :: RichText -> RichText -> Printer -> Printer
+wrap s e inner = setPrec PrecMin $ wrapRainbow s e inner
 
 data Prec
   = PrecMin
@@ -331,12 +298,12 @@ assocOf = \case
 
 withPrec :: Prec -> ([Printer] -> Printer) -> [Printer] -> Printer
 withPrec inner joiner contents s =
-  if inner >= psPrec s
+  if inner >= psCtx s
     then joiner (resetPrec inner contents) s
-    else parens [joiner (resetPrec inner contents)] s
+    else parens (joiner (resetPrec inner contents)) s
 
 setPrec :: Prec -> Printer -> Printer
-setPrec prec item s = item (s { psPrec = prec })
+setPrec prec item s = item (s { psCtx = prec })
 
 bookends :: (Assoc -> x -> y) -> [x] -> [y]
 bookends _ [] = []
@@ -349,13 +316,13 @@ bookends f (x0 : xs0) = f AssocL x0 : go xs0 where
 resetPrec :: Prec -> [Printer] -> [Printer]
 resetPrec prec = bookends \position item s ->
   case (assocOf prec, position) of
-    (AssocL, AssocL) -> item (s { psPrec = prec })
-    (AssocR, AssocR) -> item (s { psPrec = prec })
-    _ -> item (s { psPrec = succ prec })
+    (AssocL, AssocL) -> item (s { psCtx = prec })
+    (AssocR, AssocR) -> item (s { psCtx = prec })
+    _ -> item (s { psCtx = succ prec })
 
 
 dbgPrec :: (CST -> Printer) -> (CST -> Printer)
--- dbgPrec f = (\_ s -> Doc.pretty (show (psPrec s) <> "[")) <> (<> pure (lit "]")) f
+-- dbgPrec f = (\_ s -> Doc.pretty (show (psCtx s) <> "[")) <> (<> pure (lit "]")) f
 dbgPrec f = f
 
 printCST :: CST -> Printer
@@ -368,10 +335,10 @@ printCST = dbgPrec \case
   -- CLet    defns body -> _
   CLet _ _ -> error "Unsupported CLet"
 
-  CSentence parts -> parens $ parts <&> \case
+  CSentence parts -> parens $ spaced $ parts <&> \case
     SOp op -> pretty op
     SBracketed qual stuff -> error "stuff"
-    SImplicits args -> wrap "@{" "}" $ pure @[] $ commas $
+    SImplicits args -> wrap "@{" "}" $ commas $
       args <&> \case
         (Nothing, e) -> printCST e
         (Just (n, v), e) -> spaced [pretty n <> pretty v, lit ":=", printCST e]
@@ -386,11 +353,11 @@ printCST = dbgPrec \case
   -- CStr ![Either Text CST]
   -- CHole !(Maybe Text)
   CStr _ -> error "Unsupported CStr"
-  CHole (Just name) Nothing   -> parens [ lit "??" <> pretty name ]
-  CHole (Just name) (Just []) -> parens [ lit "??" <> pretty name ]
-  CHole (Just name) (Just locals) -> fold
-    [ parens [ lit "??" <> pretty name ]
-    , wrap ".[" "]" [commas $ printCST <$> locals]
+  CHole (Just name) Nothing   -> parens $ lit "??" <> pretty name
+  CHole (Just name) (Just []) -> parens $ lit "??" <> pretty name
+  CHole (Just name) (Just locals) -> parens $ spaced
+    [ lit "??" <> pretty name
+    , wrap "[" "]" $ commas $ printCST <$> locals
     ]
   CHole _ _ -> error "Unsupported CHole"
   CPlaceholder -> lit "_"
@@ -398,29 +365,29 @@ printCST = dbgPrec \case
   CPair l r -> withPrec PrecPair spaced [printCST l <> lit ",", printCST r]
 
   CRecordTy [] -> printCST (CAscribe (CRecordTm []) CUniv)
-  CRecordTy tys -> braces $ tys <&> \(n, t) -> juxt [ pretty n, lit ":", printCST t ]
-  CRecordTm tms -> braces $ tms <&> \(n, t) -> juxt [ pretty n, lit ":=", printCST t ]
+  CRecordTy tys -> braces $ commas $ tys <&> \(n, t) -> spaced [ pretty n, lit ":", printCST t ]
+  CRecordTm tms -> braces $ commas $ tms <&> \(n, t) -> spaced [ pretty n, lit ":=", printCST t ]
 
   CLift l -> withPrec PrecLift spaced [lit "%", printCST l]
-  CQuote e -> wrap "$q[" "]" [printCST e]
-  CSplice e -> wrap "$s[" "]" [printCST e]
+  CQuote e ->  wrap "$q[" "]" $ printCST e
+  CSplice e -> wrap "$s[" "]" $ printCST e
 
   -- CMatch ![CST] !("cases" @:: [("pats" @:: [CST], "body" @:: CST)])
   CMatch _ _ -> error "Unsupported CMatch"
-  CField e n -> parens [printCST e <> lit "." <> pretty n]
+  CField e n -> parens $ printCST e <> lit "." <> pretty n
   CAscribe e t -> withPrec PrecAscribe spaced [printCST e, lit ":", printCST t]
-  CAssign x y -> parens [printCST x, lit ":=", printCST y]
-  CArray xs -> wrap "[" "]" [commas $ printCST <$> xs]
+  CAssign x y -> parens $ printCST x <> lit ":=" <> printCST y
+  CArray xs -> wrap "[" "]" $ commas $ printCST <$> xs
 
 
 printBindingForm :: Text -> NonEmpty (Plicit, NonEmpty CBinder, "ty" @:: Maybe CST) -> CST -> Printer
 printBindingForm intro binders body st =
   let bound = printBinders binders st in
-  withPrec PrecTrailing spaced [ pretty intro, pure bound <> lit ".", printCST body . const (st { psPrec = PrecMin }) ] st
+  withPrec PrecTrailing spaced [ pretty intro, pure bound <> lit ".", printCST body . const (st { psCtx = PrecMin }) ] st
 
 printBinders :: NonEmpty (Plicit, NonEmpty CBinder, "ty" @:: Maybe CST) -> Printer
 printBinders = intercalateMap1 (pure Doc.space) \(p, vars, ty) -> do
-  (if p == Implicit then pure (lit "@") <> braces else parens)
+  (if p == Implicit then pure (lit "@") <> braces else parens) $ spaced
     [ spaced $ printBinder <$> vars
     , lit ":"
     , setPrec PrecMin $ printCST $ fromMaybe CPlaceholder ty

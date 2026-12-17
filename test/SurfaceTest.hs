@@ -94,7 +94,7 @@ phrase contents =
     Right sentence -> extract $ phraseologize precTable sentence
 
 delab :: CST -> Text
-delab cst = Delab.format Delab.Plain $
+delab cst = Delab.format Delab.PlainText $
   Delab.printCST cst Delab.atTop
 
 display :: forall r t. Show t => t -> Test r ()

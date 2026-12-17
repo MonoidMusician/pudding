@@ -14,7 +14,7 @@ import qualified Data.Text.IO.Utf8 as TIO
 import Control.Monad.Identity (Identity (runIdentity))
 import Data.Show.Reshow (reshowAs)
 import qualified Pudding.Surface.Elaborator as Elab
-import Pudding.Core.Printer (Style(..), formatCore, formatCoreFrom)
+import Pudding.Core.Printer (OutputStyle(..), formatCore, formatCoreFrom)
 import GHC.IO (catch, evaluate, catchAny)
 import GHC.Exception (SomeException)
 import qualified Data.Map.Strict as Map
@@ -174,21 +174,21 @@ formatsTerm :: Term -> Formats
 formatsTerm term = Formats
   { text = text
   , html = xmlEscape text
-  , ansi = formatCore Ansi term
+  , ansi = formatCore AsAnsi term
   , json = AE.toJSON term
   }
   where
-  text = formatCore Plain term
+  text = formatCore PlainText term
 
 formatsModule :: Vector.Vector (Maybe Name, GlobalInfo) -> Formats
 formatsModule modul = Formats
   { text = text
   , html = xmlEscape text
-  , ansi = fmt Ansi
+  , ansi = fmt AsAnsi
   , json = AE.toJSON modul
   }
   where
-  text = fmt Plain
+  text = fmt PlainText
   fmt f = modul & foldMap \(name, info) ->
     case info of
       DefnGlobal (GlobalDefn _ (GlobalTerm ty _) (GlobalTerm tm _)) ->
@@ -200,19 +200,19 @@ delabTerm :: Term -> Formats
 delabTerm term = Formats
   { text = text
   , html = xmlEscape text
-  , ansi = fmt Delab.Ansi
+  , ansi = fmt Delab.AsAnsi
   , json = AE.toJSON cst
   }
   where
   cst = runDelab $ delab term
-  text = fmt Delab.Plain
+  text = fmt Delab.PlainText
   fmt f = Delab.format f $ Delab.printCST cst Delab.atTop
 
 delabModule :: Vector.Vector (Maybe Name, GlobalInfo) -> Formats
 delabModule modul = Formats
   { text = text
   , html = xmlEscape text
-  , ansi = fmt Delab.Ansi
+  , ansi = fmt Delab.AsAnsi
   , json = AE.toJSON csts
   }
   where
@@ -222,7 +222,7 @@ delabModule modul = Formats
   bidelab (GlobalDefn _ (GlobalTerm ty _) (GlobalTerm tm _)) =
     (runDelab $ delab ty, runDelab $ delab tm)
   csts = fmap bidelab <$> defns
-  text = fmt Delab.Plain
+  text = fmt Delab.PlainText
   formatCST f cst = Delab.format f $ Delab.printCST cst Delab.atTop
   fmt f = csts & foldMap \(name, (ty, tm)) ->
     maybe "_" nameText name <> " : " <> formatCST f ty <> "\n" <>
@@ -235,11 +235,11 @@ validateModule :: (Vector.Vector (Maybe Name, GlobalInfo), Globals, IntMap.IntMa
 validateModule (modul, globals, univars, constraints) = Formats
   { text = text
   , html = xmlEscape text
-  , ansi = fmt Ansi
+  , ansi = fmt AsAnsi
   , json = AE.toJSON modulTyped
   }
   where
-  text = fmt Plain
+  text = fmt PlainText
   ctx :: forall ctx. Ctx ctx
   ctx = Ctx globals Nil
   cc (_msg :: String) tm0 tm1 = void $

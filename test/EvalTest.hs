@@ -12,7 +12,7 @@ import Data.Text (Text)
 import GHC.Stack (HasCallStack)
 import Pudding (parseAndBootGlobals)
 import Pudding.Core.Parser ( runParserScope, globalTable )
-import Pudding.Core.Printer (PrinterState(..), formatCore, Style (Ansi), format, printCore)
+import Pudding.Core.Printer (PrinterState(..), formatCore, OutputStyle(AsAnsi), format, printCore)
 import Pudding.Core.Types
 import Pudding.Core.Unify (subsume, validateQuote)
 import Pudding.Types.Name (canonicalName)
@@ -234,8 +234,8 @@ defEqTo i1 i2 = do
   ctx <- ask
   expect (conversionCheck ctx e1 e2) $ fold
     [ "Terms are equal under the conversion check:"
-    , "\n", T.unpack $ formatCore Ansi $ Eval.quote (void ctx) e1
-    , "\n", T.unpack $ formatCore Ansi $ Eval.quote (void ctx) e2
+    , "\n", T.unpack $ formatCore AsAnsi $ Eval.quote (void ctx) e1
+    , "\n", T.unpack $ formatCore AsAnsi $ Eval.quote (void ctx) e2
     ]
 
 normalizesTo :: forall i1 i2. Convert i1 Term => Convert i2 Term => "term1" @:: i1 -> "term2" @:: i2 -> EvalTest ()
@@ -274,7 +274,7 @@ termEquiv _ _ = False
 newtype Term' = Term' Term
 
 instance Show Term' where
-  show (Term' t) = "\n" <> T.unpack (formatCore Ansi t)
+  show (Term' t) = "\n" <> T.unpack (formatCore AsAnsi t)
 
 instance Eq Term' where
   Term' t1 == Term' t2 = t1 `termEquiv` t2
@@ -282,7 +282,7 @@ instance Eq Term' where
 data SubTerm' = SubTerm' Int Term
 
 instance Show SubTerm' where
-  show (SubTerm' depth t) = "\n" <> T.unpack (format Ansi $ printCore t (PS 0 depth))
+  show (SubTerm' depth t) = "\n" <> T.unpack (format AsAnsi $ printCore t $ PS 0 depth freshGlobals ())
 
 instance Eq SubTerm' where
   SubTerm' _ t1 == SubTerm' _ t2 = t1 `termEquiv` t2

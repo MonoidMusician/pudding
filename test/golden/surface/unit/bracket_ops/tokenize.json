@@ -31,55 +31,56 @@
             "contents": {
                 "contents": [
                     [],
-                    "+[",
                     [
+                        "+[",
                         [
                             [
                                 [
                                     [
-                                        [
-                                            1,
-                                            4,
-                                            1,
-                                            6
-                                        ],
-                                        "./test/golden/surface/unit/bracket_ops"
+                                        1,
+                                        4,
+                                        1,
+                                        6
                                     ],
-                                    {
-                                        "contents": {
-                                            "contents": "+4",
-                                            "tag": "Number"
-                                        },
-                                        "tag": "Content"
-                                    }
+                                    "./test/golden/surface/unit/bracket_ops"
                                 ],
+                                {
+                                    "contents": {
+                                        "contents": "+4",
+                                        "tag": "Number"
+                                    },
+                                    "tag": "Content"
+                                }
+                            ],
+                            [
                                 [
                                     [
-                                        [
-                                            1,
-                                            6,
-                                            1,
-                                            7
-                                        ],
-                                        "./test/golden/surface/unit/bracket_ops"
+                                        1,
+                                        6,
+                                        1,
+                                        7
                                     ],
-                                    {
+                                    "./test/golden/surface/unit/bracket_ops"
+                                ],
+                                {
+                                    "contents": {
                                         "contents": {
-                                            "contents": {
-                                                "contents": [
-                                                    [],
-                                                    "+"
-                                                ],
-                                                "tag": "PlainOp"
-                                            },
-                                            "tag": "QualifiedOp"
+                                            "contents": [
+                                                [],
+                                                "+"
+                                            ],
+                                            "tag": "PlainOp"
                                         },
-                                        "tag": "Content"
-                                    }
-                                ]
-                            ],
-                            "]"
-                        ]
+                                        "tag": "QualifiedOp"
+                                    },
+                                    "tag": "Content"
+                                }
+                            ]
+                        ],
+                        {
+                            "contents": "]",
+                            "tag": "InterEnd"
+                        }
                     ]
                 ],
                 "tag": "Bracketed"

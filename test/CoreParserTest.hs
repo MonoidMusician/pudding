@@ -10,7 +10,7 @@ import qualified Data.Text.IO as TIO
 import qualified Text.Parsec as P
 
 import Pudding.Core.Parser (SourceSpan(SourceSpan), runParser, term)
-import Pudding.Core.Printer (formatCore, Style (Ansi))
+import Pudding.Core.Printer (formatCore, OutputStyle (AsAnsi))
 import Pudding.Core.Types
 import Testing
 
@@ -68,7 +68,7 @@ testParser text = do
   name <- testCaseName
   r <- liftIO $ runParser (P.spaces *> term <* P.eof) (show name) text
   tm <- assertRight r
-  liftIO $ putStrLn $ T.unpack $ formatCore Ansi tm
+  liftIO $ putStrLn $ T.unpack $ formatCore AsAnsi tm
   return tm
 
 testParser' :: Text -> Test r ()

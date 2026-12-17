@@ -132,8 +132,8 @@ MUDeriv x (S ⌂⌂ P) :=
     P x s ⌂⌂ λ v p0.
       Σ p. Π (prf : x = v). eq3 (refl @{(P)}) prf (refl @{(s)}) p != p0
 
-DissectX : MVContainer vars -> MVContainer (vars >>= λ lbl. { lbl <> "L", lbl <> "R" })
-DissectX (S ⌂⌂ P) :=
+MDissect : MVContainer vars -> MVContainer (vars >>= λ lbl. { lbl <> "L", lbl <> "R" })
+MDissect (S ⌂⌂ P) :=
   'Σ (s : S).
     P .x s ⌂⌂ {
       .l := λ p0. Σ p. p < p0,
