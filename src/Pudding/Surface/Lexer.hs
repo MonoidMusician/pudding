@@ -19,7 +19,11 @@
 -- |
 -- | Eventually it will be indentation-sensitive, but that needs more research.
 {- HLINT ignore "Redundant pure" -}
-module Pudding.Surface.Lexer ( module Pudding.Surface.Lexer, module Pudding.Types.Base ) where
+module Pudding.Surface.Lexer
+  ( module Pudding.Surface.Lexer
+  , module Pudding.Types.Base
+  , module Pudding.Types.Structure
+  ) where
 
 import Prelude hiding (lex)
 import Control.Applicative (many, (<|>), empty, asum, Alternative (some))
@@ -42,12 +46,13 @@ import qualified Data.List as List
 import qualified Prettyprinter as Doc
 import Data.List.NonEmpty (NonEmpty(..), some1, toList)
 import Data.Semigroup.Foldable (intercalateMap1)
-import Prettyprinter.Util (reflow)
 import qualified Data.Aeson as AE
 import Pudding.Types.Parser (SourceSpan (SourceSpan, spanEnd))
 import Control.Monad (join)
 import Data.Bifunctor (Bifunctor(first))
 import Pudding.Types.Structure (InterList(..), InterList1(..), Surround(..), un1InterList)
+import Data.Builder (Builds(build, built))
+import Data.Text.Internal.StrictBuilder (StrictTextBuilder(StrictTextBuilder))
 
 instance NFData P.SourcePos where
   rnf a = seq a ()
@@ -72,11 +77,11 @@ infixr 3 /|\
 (/|\) = liftA2 (,)
 
 parseInterList1 :: Tokenizer x -> Tokenizer y -> Tokenizer (InterList1 x y)
-parseInterList1 x y = build <$> x <*> some1 (y /|\ x)
+parseInterList1 x y = construct <$> x <*> some1 (y /|\ x)
   where
-  build hd ((sep, mid) :| tl) = InterCons1 hd sep case tl of
+  construct hd ((sep, mid) :| tl) = InterCons1 hd sep case tl of
     [] -> InterEnd mid
-    keep : going -> un1InterList $ build mid (keep :| going)
+    keep : going -> un1InterList $ construct mid (keep :| going)
 
 
 
@@ -508,8 +513,7 @@ data NameForm
   -- | Examples: `Quali§fied§+_commutative`, `Q'f'commutate·+`
   | CompoundName ![Text] !(NonEmpty Text)
   -- | Like Haskell, it is nice to refer to operators in positions where a name
-  -- | is expected. This may need some workshopping, especially to handle
-  -- | disfixes. Is more aspirational right now.
+  -- | is expected. Each operand is represented with a interpunct or colon.
   -- |
   -- | `(+)` short for `(:+:)`, `(:Vector'@[:])`, `(:+[:]+:)`
   | OperatorName  ![Text] !(Maybe Text) ![Text] !(Maybe Text)
@@ -518,25 +522,29 @@ data NameForm
   deriving (Eq, Ord, Show, Generic, NFData, AE.ToJSON, AE.FromJSON)
 -- | Forms of operators.
 data OpForm
-  -- | Just a plain operator, `+` or `<>`
+  -- | Just a plain operator, `+` or `<>` or `!` or so on.
   = PlainOp ![Text] !Text
-  -- | Distfix prefix: `if:`, `Control'if:`
+  -- | Distfix prefix: `if:`, `Control'if:`.
   | DistPrefix ![Text] !Text
-  -- | Distfix infix: `:then:`, `:Control'then:`
-  -- | (that would not occur: you only qualify the first operator in a phrase)
+  -- | Distfix infix: `:then:`, `:else:`, `:Control'if:`.
   | DistInfix ![Text] !Text
-  -- | Distfix postfix: `:else`, `:Control'else`
+  -- | Distfix postfix: `:done`, `:Control'done`.
   | DistPostfix ![Text] !Text
+  -- | Bracketed phrase (just the operator sections, not the bundled operands).
+  -- | This is not returned by the parser, but is mapped out of `SBracketed`
+  -- | nodes during operator parsing.
+  | BracketOp ![Text] !(NonEmpty Text)
   deriving (Eq, Ord, Show, Generic, NFData, AE.ToJSON, AE.FromJSON)
 
 
 prettyMod :: [Text] -> Doc.Doc ann
 prettyMod = foldMap \mname ->
-  Doc.pretty mname <> reflow "'"
+  Doc.pretty mname <> "'"
 
 namePhrase :: (Maybe Text, [Text], Maybe Text) -> Text
 namePhrase (Just pre, [], Nothing) = pre <> ":"
 namePhrase (Nothing, [], Just post) = ":" <> post
+namePhrase (Just pre, [], Just post) = pre <> ":" <> post
 namePhrase (pre, inf, post) = T.intercalate ":"
   [ fold pre
   , T.intercalate ":" inf
@@ -548,26 +556,26 @@ instance Doc.Pretty NameForm where
     PlainName qual name -> prettyMod qual <> Doc.pretty name
     CompoundName qual name -> prettyMod qual <> intercalateMap1 (Doc.pretty ("." :: String)) Doc.pretty name
     -- OperatorName qual Nothing [inf] Nothing -> prettyMod qual <> fold
-    --   [ reflow "("
-    --   , reflow inf
-    --   , reflow ")"
+    --   [ "("
+    --   , Doc.pretty inf
+    --   , ")"
     --   ]
     OperatorName qual pre inf post -> prettyMod qual <> fold
-      [ reflow "("
-      , reflow $ namePhrase (pre, inf, post)
-      , reflow ")"
+      [ "("
+      , Doc.pretty $ namePhrase (pre, inf, post)
+      , ")"
       ]
     DistfixPhrase qual pre inf post -> prettyMod qual <> fold
-      [ reflow "("
-      , reflow $ namePhrase (pre, inf, post)
-      , reflow ")"
+      [ "("
+      , Doc.pretty $ namePhrase (pre, inf, post)
+      , ")"
       ]
 instance Doc.Pretty OpForm where
   pretty = \case
     PlainOp qual name -> prettyMod qual <> Doc.pretty name
-    DistPrefix qual name -> prettyMod qual <> Doc.pretty name <> reflow ":"
-    DistInfix qual name -> prettyMod qual <> reflow ":" <> Doc.pretty name <> reflow ":"
-    DistPostfix qual name -> prettyMod qual <> reflow ":" <> Doc.pretty name
+    DistPrefix qual name -> prettyMod qual <> Doc.pretty name <> ":"
+    DistInfix qual name -> prettyMod qual <> ":" <> Doc.pretty name <> ":"
+    DistPostfix qual name -> prettyMod qual <> ":" <> Doc.pretty name
 
 -- | Match a lexeme and reset the cached whitespace/comment state.
 lexeme :: forall r. (LEX -> Maybe r) -> Tokenizer r
@@ -637,21 +645,21 @@ pNAME = do
   body <- lexeme \case
     NAME v -> pure v
     _ -> empty
-  pure $ fold pre <> body
+  pure $ build @StrictTextBuilder $ foldMap built pre <> built body
 -- Incorporate direct brackets, like `-[+]-`
 pOP :: Tokenizer Text
-pOP = P.try $ asum
+pOP = fmap (build @StrictTextBuilder) $ P.try $ asum
   [ fold
     [ lexeme \case
-      OP v -> pure v
+      OP v -> pure $ built v
       _ -> empty
-    , P.try (brOP <> (pOP <|> mempty)) <|> mempty
+    , P.try (brOP <> (fmap built pOP <|> mempty)) <|> mempty
     ]
-  , brOP <> (pOP <|> mempty)
+  , brOP <> (fmap built pOP <|> mempty)
   ]
   where
   -- operand wrapped in brackets
-  brOP = bB "[" <> pOP <> bB "]"
+  brOP = fmap built (bB "[") <> fmap built pOP <> fmap built (bB "]")
 pMOD :: Tokenizer Text
 pMOD = lexeme \case
   MOD v -> pure v

@@ -1,4 +1,5 @@
 {-# LANGUAGE AllowAmbiguousTypes, UndecidableInstances #-}
+{-# OPTIONS_GHC -Wno-orphans #-}
 module Data.Builder where
 
 import Prelude
@@ -147,6 +148,11 @@ instance (Eq r, Builds b r) => Eq (Builder b r) where
 instance (Ord r, Builds b r) => Ord (Builder b r) where
   compare NoBuild NoBuild = EQ
   compare x y = (compare `on` materialize) x y
+
+
+instance IsString T.StrictTextBuilder where
+  fromString = T.fromText . fromString
+
 
 
 type TextBuilder = StrictTextBuilder

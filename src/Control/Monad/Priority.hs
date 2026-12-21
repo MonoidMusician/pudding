@@ -9,7 +9,6 @@ import Data.Function ((&), on)
 import Data.Functor ((<&>))
 import Data.Foldable as TF (Foldable(sum, toList))
 import Data.Vector (Vector)
-import Data.Maybe (mapMaybe)
 import qualified Data.Vector as Vector
 import Control.Monad (join)
 import qualified Data.List.NonEmpty as NonEmpty
@@ -19,6 +18,7 @@ import Control.Monad.Trans.State.Strict (evalStateT)
 import Control.Monad.Trans (lift)
 import qualified Data.List as List
 import Control.Applicative (Alternative(..))
+import Witherable (Filterable (mapMaybe))
 
 -- Prioritized options
 newtype PrioOpts t = PrioOpts [NonEmpty t]
@@ -45,6 +45,13 @@ deriving instance Ord t => Ord (PrioOpts t)
 --   compare = compare `on` (fmap (Set.fromList . toList) . runPrioOpts)
 instance Ord t => Ord (ConvPrio t) where
   compare = compare `on` (fmap (Set.fromList . toList) . runConvPrio)
+
+instance Filterable PrioOpts where
+  mapMaybe f (PrioOpts t) = PrioOpts $
+    mapMaybe (NonEmpty.nonEmpty . mapMaybe f . toList) t
+instance Filterable ConvPrio where
+  mapMaybe f (ConvPrio t) = ConvPrio $
+    mapMaybe (NonEmpty.nonEmpty . mapMaybe f . toList) t
 
 
 -- the head has total priority over the tail

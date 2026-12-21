@@ -1,6 +1,6 @@
 -- | This module is responsible for turning user-defined mixfix and distfix
 -- | operators into disambiguated forms.
-{-# LANGUAGE RecordWildCards, PartialTypeSignatures #-}
+{-# LANGUAGE RecordWildCards, PartialTypeSignatures, MultiWayIf #-}
 module Pudding.Surface.Operators
   ( module Pudding.Surface.Operators
   , module ReExports
@@ -8,7 +8,7 @@ module Pudding.Surface.Operators
 
 import Prelude
 
-import Pudding.Surface.Types (CST(..), PartOfSpeech(..), cSentence, onelayerCST)
+import Pudding.Surface.Types (CST(..), PartOfSpeech(..), cSentence, onelayerCST, phrasesParts, joinBracketed, rebracketizePhrase, rephrase, bracketAsOp)
 import Pudding.Types.Base (Plicit(..), Fresh(..), type (@::), Assoc(..), Fixity(..))
 import Data.List.NonEmpty (NonEmpty((:|)))
 import Data.Map (Map)
@@ -26,12 +26,13 @@ import Data.Foldable as TF
 import Data.Vector (Vector)
 import Data.Maybe (fromMaybe, mapMaybe, isNothing)
 import qualified Data.Vector as Vector
-import Control.Monad (join, guard, when)
+import Control.Monad (guard, when, (<=<))
 import qualified Data.List.NonEmpty as NonEmpty
 import Control.Monad.State.Class (get, put)
 import Control.Monad.Trans.State.Strict (StateT, evalStateT, modify', execState, evalState)
 import Control.Monad.Trans (lift)
 import Data.Traversable (for)
+import Witherable (catMaybes)
 import qualified Data.List as List
 import Control.Arrow (Arrow(first, second))
 import qualified Data.IntSet as IntSet
@@ -53,6 +54,9 @@ import qualified Pudding.Surface.DSLs as ReExports (PrecedenceDSL(..), PrecDesc(
 import Control.Monad.Priority
 import Data.IntMap.Strict (IntMap)
 import qualified Data.IntMap.Strict as IntMap
+import Data.Map.Monoidal.Strict (MonoidalMap)
+import qualified Data.Map.Monoidal.Strict as MonMap
+import Data.Coerce (coerce)
 
 
 might :: forall f t. Alternative f => Maybe t -> f t
@@ -81,6 +85,7 @@ data PrecTable prec = PrecTable
   , ptBounds :: Map Text (PBounds prec)
   -- Fixity for each individual operator
   , ptFixity :: ("prefix" @:: Set Text, "infix" @:: Set Text, "postfix" @:: Set Text)
+  , ptBrackety :: MonoidalMap Text (Set (Maybe Fixity))
   -- A Trie of all phrases
   , ptPhrases :: PhraseTrie prec
   }
@@ -131,15 +136,27 @@ buildPrecTable (assocOperators, precedences) = (liveTable, precFreeze liveTable)
       ptPhrases = buildTrie $ Map.toList ptTable
       -- Record the possible fixity of each individual operator
       ptFixity = operators & TF.foldMap \(op, _) ->
-        phrasing op & TF.foldMap \case
+        phrasesParts op & TF.foldMap \case
           (part, Prefix) -> (Set.singleton part, Set.empty, Set.empty)
           (part, Infix) -> (Set.empty, Set.singleton part, Set.empty)
           (part, Postfix) -> (Set.empty, Set.empty, Set.singleton part)
+      ptBrackety = operators & TF.foldMap \(op, _) ->
+        case op of
+          L.OperatorName qual pre mid aft ->
+            case rebracketizePhrase (pre, mid, aft) of
+              Left Nothing -> mempty
+              Left (Just (pre', mid', aft')) ->
+                MonMap.singleton (joinBracketed (pre' :| mid' <> [aft'])) $ Set.singleton Nothing
+              Right (pre', mid', aft') ->
+                (toList pre' <&> (, Prefix)) <> (mid' <&> (, Infix)) <> (toList aft' <&> (, Postfix))
+                  & TF.foldMap \(part, fix) ->
+                      MonMap.singleton (joinBracketed part) $ Set.singleton $ Just fix
+          _ -> mempty
       -- Track lower and upper bounds for each individual operator
       -- for sorting it into tiers
       ptBounds = Map.empty & execState do
         for_ (Map.toList ptTable) \(op, (which, _)) ->
-          for_ (phrasing op) \(part, _) ->
+          for_ (phrasesParts op) \(part, _) ->
             modify' $ Map.insertWith (pbounds cmp) part (pbound which)
       cmp x y = case Solver.compareIn (x, y) ptSolver of
         Just (_, rel, _) -> rel
@@ -177,6 +194,7 @@ precFreeze pt@(PrecTable { ptSolver = solver }) = PrecTable
   , ptNamed = frz <$> ptNamed pt
   , ptBounds = pbounds lattice mempty . pb <$> ptBounds pt
   , ptFixity = ptFixity pt
+  , ptBrackety = ptBrackety pt
   , ptPhrases = freezeTrie $ ptPhrases pt
   }
   where
@@ -199,42 +217,56 @@ discountBadPrec
 -}
 
 
-
-data Thingy
-  = Op Fixity L.OpForm
-  | Gathered CST [(Plicit, CST)]
-
-classifyOp :: PrecTable t -> L.OpForm -> PrioOpts Fixity
-classifyOp _  (L.DistPrefix _ _)  = pure Prefix
-classifyOp _  (L.DistInfix _ _)   = pure Infix
-classifyOp _  (L.DistPostfix _ _) = pure Postfix
+-- | Each operator is classified as prefix, infix, or postfix up front -- or the
+-- | wildcard of not-an-operator.
+-- |
+-- | Infix takes priority because `(x + y)` has to naturally mean that, while
+-- | `(+ y)` or `(x +)` can be disambiguated with parentheses.
+-- |
+-- | Bracketed operators can be classified as circumfix and not counted as
+-- | operators, just wrapped one or more expressions.
+classifyOp :: PrecTable t -> L.OpForm -> ConvPrio (Maybe Fixity)
+classifyOp _  (L.DistPrefix _ _)  = pure $ Just Prefix
+classifyOp _  (L.DistInfix _ _)   = pure $ Just Infix
+classifyOp _  (L.DistPostfix _ _) = pure $ Just Postfix
 -- TODO: narrow if qualified
 -- TODO: check phrases and see if other operators occur
-classifyOp pt (L.PlainOp qual name) = join $ PrioOpts
+classifyOp pt (L.PlainOp qual name) = catMaybes $ ConvPrio
   [ mk inf Infix, mk pref Prefix <> mk postf Postfix ]
   where
   mk names v = pure @NonEmpty
     if Set.member name names
-      then pure v
-      else PrioOpts []
+      then Just $ Just v
+      else Nothing
   (pref, inf, postf) = ptFixity pt
+classifyOp pt (L.BracketOp qual names) = do
+  case MonMap.lookup (joinBracketed names) (ptBrackety pt) of
+    Nothing -> ConvPrio []
+    Just fixities -> do
+      let
+        mk v = pure @NonEmpty
+          if Set.member v fixities
+            then Just v
+            else Nothing
+      catMaybes $ ConvPrio
+        [ mk (Just Infix), mk (Just Prefix) <> mk (Just Postfix), mk Nothing ]
 
--- position of previous prefix/infix operator
-classifyOp' :: PrecTable t -> (Int, L.OpForm) -> StateT (Maybe Int) PrioOpts Fixity
-classifyOp' tbl (i, op) = do
+-- Keep the position of the previous prefix/infix operator in state to
+-- immediately discard nonsensical sequences of fixity.
+checkFixity :: [(Int, Maybe Fixity)] -> StateT (Maybe Int) PrioOpts ()
+checkFixity = traverse_ \(i, fixity) -> do
   prev <- get
-  fixity <- lift $ classifyOp tbl op
   case prev of
     Just j | j == i-1 ->
       case fixity of
-        Prefix -> pure ()
-        _ -> lift $ PrioOpts []
+        Just Prefix -> pure ()
+        Nothing -> pure ()
+        -- Cannot have two infix operators in a row, or prefix
+        -- followed by postfix, and so on
+        Just Infix -> lift empty
+        Just Postfix -> lift empty
     _ -> pure ()
-  fixity <$ put (i <$ guard (fixity /= Postfix))
-
--- chooseFixity :: PrecFrozen -> [PartOfSpeech CST] -> [[Thingy]]
--- chooseFixity pt = traverse \case
---   SOp
+  fixity <$ put (i <$ guard (fixity == Just Prefix || fixity == Just Infix))
 
 -- | A basic trie, with an ID for each node, a possibly a value at each location,
 -- | and more tries nested below each key.
@@ -262,23 +294,14 @@ lookupTrie = go Nothing where
     (r, t) <- Map.lookup k dict
     go r ks t
 
--- | Extract the individual operators from a phrase, with their position
--- | (prefix, infix, or postfix).
-phrasing :: L.NameForm -> [(Text, Fixity)]
-phrasing = \case
-  L.PlainName _ _ -> []
-  L.CompoundName _ _ -> []
-  L.OperatorName _qual pre mid aft ->
-    (toList pre <&> (, Prefix)) <> (mid <&> (, Infix)) <> (toList aft <&> (, Postfix))
-  L.DistfixPhrase _qual pre mid aft ->
-    (toList pre <&> (, Prefix)) <> (mid <&> (, Infix)) <> (toList aft <&> (, Postfix))
+
 
 addToTrie :: (L.NameForm, (prec, Assoc)) -> (Int, PhraseTrie prec) -> (Int, PhraseTrie prec)
 addToTrie info@(phrase, _) (z, trie) =
   (z + length parts, go (zip [z..] parts) trie)
   where
   parts :: [(Text, Fixity)]
-  parts = phrasing phrase
+  parts = phrasesParts phrase
 
   ensure :: forall t. t -> (t -> t) -> Maybe t -> Maybe t
   ensure v f = Just . f . fromMaybe v
@@ -319,7 +342,7 @@ phrPresoc (Phrased { phrInfo = (_, presoc) }) = presoc
 phrFixity :: Phrased -> Int -> Fixity
 phrFixity phr = (Map.!) $ Map.fromList $ List.zip
   (IntSet.toAscList (phrLocations phr))
-  (snd <$> phrasing (phrName phr))
+  (snd <$> phrasesParts (phrName phr))
 
 
 -- | A phrase in progress
@@ -335,7 +358,7 @@ data Phrasing = Phrasing
   -- children, indexed by the position that they start at
   , phrChildrenSoFar :: !(IntMap Fragment)
   }
--- Several options for what the phrasing can be
+-- Several options for what the phrasesParts can be
 type Phrasings = Opts Phrasing
 
 startPhrase :: Prior -> Phrasing
@@ -348,7 +371,7 @@ startPhrase prior = Phrasing
 
 -- | Close a phrase off by saying what operator it has resolved to. If
 -- | `phrSuspended` is empty, it resolves to a `Prior` (a `Fragment` being
--- | built as a snoc list), else it becomes a child of an active phrasing
+-- | built as a snoc list), else it becomes a child of an active phrasesParts
 -- | at another point in the trie.
 -- |
 -- | Call `continuePhrase` first.
@@ -392,7 +415,7 @@ continuePhrase :: Phrasings -> Int -> Phrasings
 continuePhrase phrs loc = phrs <&>
   \phr -> phr { phrLocationsSoFar = IntSet.insert loc $ phrLocationsSoFar phr }
 
--- | Suspend a phrasing, starting a child node (which will need to have higher
+-- | Suspend a phrasesParts, starting a child node (which will need to have higher
 -- | precedence in the end, but it is not worth it to determine that up front).
 suspendPhrase :: Phrasings -> PhraseTrie Lattice -> Phrasing
 suspendPhrase suspend saveTrie = Phrasing
@@ -603,8 +626,12 @@ foldLadder = foldr1 (associate AssocR)
 
 -- | Choose a resolved tree.
 linearize :: Sequ (Opts Fragment) -> [] Phrased
-linearize = fmap foldLadder . proceedTop []
+linearize = finish <=< proceedTop []
   where
+  finish :: PrecLadder -> [] Phrased
+  finish [] = []
+  finish ladder = [foldLadder ladder]
+
   proceedTop :: PrecLadder -> Sequ (Opts Fragment) -> [] PrecLadder
   proceedTop prior (firstOptions : more) = do
     soFar <- toList firstOptions >>= go prior
@@ -679,29 +706,38 @@ phraseologize table = reconserve go
   go (CSentence parts)
     | all notOp parts = CSentence <$> traverse (traverse go) parts
   go (CSentence parts) = Altered $
-    phraseology table (Vector.fromList $ toList parts)
+    phraseology table $ Vector.fromList $ toList $
+      fmap (extract . go) <$> parts
   go layer = conserve' layer (onelayerCST go)
 
   notOp = \case
-    SOp _ -> False
+    SOperator _ -> False
+    SBracketed _ _ -> False
     _ -> True
+
 
 -- | Return all of the ways (in priority order) that a sentence can be
 -- | turned into a resolved tree.
 phraseologies :: PrecFrozen -> Vector (PartOfSpeech CST) -> PrioOpts CST
 phraseologies table sentence = do
-  selectedOps <- Nothing & evalStateT do
-    for bareOps \(i, op) ->
-      classifyOp' table (i, op) <&> \fixity -> (i, (opName op, fixity))
-  chosenPhraseTree <- makeAndChoosePhrases table selectedOps
-  pure $ reassemble table sentence chosenPhraseTree
+  selectedOps <- coerce @(ConvPrio _) @(PrioOpts _) do
+    for bareOps \(i, op, name) ->
+      classifyOp table op <&> \fixity -> (i, (name,) <$> fixity)
+  Just (-1) & evalStateT do
+    checkFixity $ fmap (second (fmap snd)) selectedOps
+  let ignored = IntSet.fromList [ i | (i, Nothing) <- selectedOps ]
+  chosenPhraseTree <- makeAndChoosePhrases table $ Maybe.mapMaybe sequence selectedOps
+  pure $ reassemble table sentence ignored chosenPhraseTree
   where
   -- tiers :: Pair Int -> _
   -- tiers (start, stop) = Vector.slice
 
-  bareOps :: [(Int, L.OpForm)]
+  bareOps :: [(Int, L.OpForm, Text)]
   bareOps = toList $ sentence & Vector.imapMaybe \i -> \case
-    SOp op -> Just (i, op)
+    SOperator op -> Just (i, op, opName op)
+    SBracketed qual parts ->
+      let (ops, name) = bracketAsOp parts in
+      Just (i, L.BracketOp qual ops, name)
     _ -> Nothing
   -- TODO: qualifier
   opName = \case
@@ -709,13 +745,14 @@ phraseologies table sentence = do
     L.DistInfix qual name -> name
     L.DistPostfix qual name -> name
     L.PlainOp qual name -> name
+    L.BracketOp _ _ -> error "unexpected BracketOp from parser"
 
 -- The `Phrased` data structure provides a blueprint for assembling the
 -- tree, adding the operands to the chosen tree of operators, but there are still
 -- details with making sure the operands belong to the right node and
 -- assembling implicit arguments and function arguments.
-reassemble :: PrecFrozen -> Vector (PartOfSpeech CST) -> Phrased -> CST
-reassemble table sentence chosenPhraseTree =
+reassemble :: PrecFrozen -> Vector (PartOfSpeech CST) -> IntSet -> Phrased -> CST
+reassemble table sentence ignored chosenPhraseTree =
   (0, mempty) & evalState do
     result <- if Solver.lattice (precApp table) (phrPrec chosenPhraseTree) == PosetLE
       then do
@@ -752,12 +789,14 @@ reassemble table sentence chosenPhraseTree =
     pure $ startAppTree phr (grabbed <> scanned)
 
   -- Scan a particular phrase.
-  scan :: Phrased -> StateT (Int, IntSet) Identity [PartOfSpeech CST]
+  scan :: Phrased -> StateT ("pointer" @:: Int, "taken" @:: IntSet) Identity [PartOfSpeech CST]
   scan phr = do
     (i, taken) <- get
     let
       adv = put (i + 1, taken)
+      -- the location of the next operator
       nextOp = IntSet.lookupGE i (phrLocations phr)
+      -- the start of the next child
       nextCh = IntMap.lookupGE i (phrChildren phr) <&> fst
       -- lazy!
       nextChild = case nextCh >>= (`IntMap.lookup` phrChildren phr) of
@@ -772,9 +811,24 @@ reassemble table sentence chosenPhraseTree =
           _ -> False
 
     case sentence Vector.!? i of
-      Just (SOp _)
+      Just (SOperator _)
         -- operator belongs to this phrase
         | Just i == nextOp -> adv *> scan phr
+        -- prefix operator belonging to child
+        | Just i == nextCh -> do
+            child <- assemble nextChild
+            (Subexpr child :) <$> scan phr
+        -- lower precedence postfix operator
+        | otherwise -> pure []
+      Just (SBracketed qual components)
+        -- this is a circumfix operator, so it is treated as an operand
+        | IntSet.member i ignored -> adv *> do
+            -- `cSentence` handles this case exactly
+            let expr = cSentence $ SBracketed qual components :| []
+            (Subexpr expr :) <$> scan phr
+        -- operator belongs to this phrase: grab its bracketed arguments
+        | Just i == nextOp -> adv *> do
+            (toList (Subexpr <$> components) <>) <$> scan phr
         -- prefix operator belonging to child
         | Just i == nextCh -> do
             child <- assemble nextChild
@@ -811,12 +865,17 @@ reassemble table sentence chosenPhraseTree =
     (i, taken) <- get
     let
       adv = put (i + 1, taken)
+      isOperatorAt pos = case sentence Vector.!? pos of
+        Just (SOperator _) -> True
+        Just (SBracketed _ _) ->
+          not (IntSet.member pos ignored)
+        _ -> False
       -- look ahead one
-      tightPostfixPrec = case sentence Vector.!? (i+1) of
-        Just (SOp _) | found <- drillOpAt (i+1) phr ->
+      tightPostfixPrec =
+        isOperatorAt (i+1) &&
+          let found = drillOpAt (i+1) phr in
           Solver.lattice (precApp table) (phrPrec found) == PosetLE
             && phrFixity found (i+1) /= Prefix
-        _ -> False
     case sentence Vector.!? i of
       Just imps@(SImplicits _)
         -- skip it
@@ -831,6 +890,12 @@ reassemble table sentence chosenPhraseTree =
         -- a regular argument
         | otherwise -> adv *> do
             (arg :) <$> consumeArgsBelow phr
+      Just (SBracketed qual components)
+        -- this is a circumfix operator, so it is treated as an operand
+        | IntSet.member i ignored -> adv *> do
+            -- `cSentence` handles this case exactly
+            let expr = cSentence $ SBracketed qual components :| []
+            (Subexpr expr :) <$> consumeArgsBelow phr
       _ -> pure []
 
 -- Find the exact child phrase that includes the operator at index `i`.

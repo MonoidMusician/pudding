@@ -77,6 +77,7 @@ import Data.Maybe (fromMaybe)
   PARENS { Token _ (Content (Parens _)) }
   BRACES { Token _ (Content (Braces _)) }
   IMPLICITS { Token _ (Content (Implicits _)) }
+  BRACKETED { Token _ (Content (Bracketed _ _)) }
 
 %%
 
@@ -96,6 +97,8 @@ Braces :: { [Token] }
   : BRACES { case $1 of Token _ (Content (Braces ts)) -> ts }
 Implicits :: { [Token] }
   : IMPLICITS { case $1 of Token _ (Content (Implicits ts)) -> ts }
+Bracketed :: { ([Text], InterList1 Text [Token]) }
+  : BRACKETED { case $1 of Token _ (Content (Bracketed qual ts)) -> (qual, ts) }
 
 
 -- Main expression precedence ladder
@@ -121,13 +124,16 @@ exprSentence :: { CST }
   -- a tree after resolving namespaces. Being a list automatically takes care
   -- of parenthesization.
   | someAux(wordAtom) word(exprTrailing) { cSentence (NE.reverse (NE.cons $2 $1)) }
+  -- One special case: Bracketed can stand on its own, as a circumfix operator
+  | Bracketed {% fmap (cSentence . pure . SBracketed (fst $1)) (traverse parseExpr (snd $1)) }
 
   wordAtom :: { PartOfSpeech CST }
     : word(exprAtom) { $1 }
 
   word(inner) :: { PartOfSpeech CST }
-    : QualifiedOp { SOp $1 }
+    : QualifiedOp { SOperator $1 }
     | Implicits {% fmap SImplicits (parseImplicits $1) }
+    | Bracketed {% fmap (SBracketed (fst $1)) (traverse parseExpr (snd $1)) }
     | inner { Subexpr $1 }
 
   implicits :: { [(Maybe (Maybe NameForm, VariableDB), CST)] }

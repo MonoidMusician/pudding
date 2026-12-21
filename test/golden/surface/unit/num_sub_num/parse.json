@@ -15,7 +15,7 @@
                 ],
                 "tag": "PlainOp"
             },
-            "tag": "SOp"
+            "tag": "SOperator"
         },
         {
             "contents": {

@@ -15,7 +15,7 @@ import Testing
 import Data.Bifunctor (Bifunctor(first))
 import Data.Functor ((<&>))
 import Pudding.Types.Base ( Assoc(..) )
-import Control.Monad (join)
+import Control.Monad (join, when)
 import qualified Pudding.Surface.Happy as Happy
 import qualified Data.Vector as Vector
 import Pudding.Surface.Types (CST(..), PartOfSpeech)
@@ -54,6 +54,11 @@ precInfo = (assocOperators, precChains) where
     , (":catch:", AssocR)
     , ("~:", AssocR)
     , (":!", AssocR)
+    , ("[:]!", AssocN)
+    , ("<[:]>", AssocN)
+    , ("<[:]>:", AssocR)
+    , (":<[:]>", AssocL)
+    , (":<[:]>:", AssocR)
     ]
 
   precChains = PrecChain
@@ -102,11 +107,17 @@ display = liftIO . print
 
 testDelab :: HasCallStack => Text -> Text -> Test r ()
 testDelab input output = testCase ("Phrase: " <> T.unpack input) do
-  expectEq (delab (phrase input)) output
+  let phrased = phrase input
+  let delabed = delab phrased
+  -- when (delabed /= output) do display phrased
+  expectEq delabed output
 
 testEquiv :: HasCallStack => Text -> Text -> Test r ()
 testEquiv input output = testCase ("Phrase: " <> T.unpack input) do
-  expectEq (phrase input) (phrase output)
+  let phrased0 = phrase input
+  let phrased1 = phrase output
+  expectEq (delab phrased0) (delab phrased1)
+  expectEq phrased0 phrased1
 
 badPhrase :: HasCallStack => Text -> Test r ()
 badPhrase input = testCase ("Bad phrase: " <> T.unpack input) do
@@ -124,12 +135,13 @@ surfaceTest = TestSuite "SurfaceTest" do
   testDelab "x + - y" "(:+:) x ((-:) y)"
   testEquiv "x + - y" "x + (-y)"
 
-  testDelab "+x^2" "(:+:) ((:^:) x 2)"
-  testDelab "+x^2 - 5*x" "(:-:) ((:+:) ((:^:) x 2)) ((:*:) 5 x)"
-  testDelab "+x^2 + 5*x" "(:+:) ((:+:) ((:^:) x 2)) ((:*:) 5 x)"
+  testDelab "+x^2" "(+:) ((:^:) x 2)"
+  testDelab "-x^2^2" "(-:) ((:^:) x ((:^:) 2 2))"
+  testDelab "+x^2 - 5*x" "(:-:) ((+:) ((:^:) x 2)) ((:*:) 5 x)"
+  testDelab "+x^2 + 5*x" "(:+:) ((+:) ((:^:) x 2)) ((:*:) 5 x)"
   testDelab "x^2 - 5*x + 12*10^2" "(:+:) ((:-:) ((:^:) x 2) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
-  testDelab "+x^2 + 12*10^2" "(:+:) ((:+:) ((:^:) x 2)) ((:*:) 12 ((:^:) 10 2))"
-  testDelab "+x^2 - 5*x + 12*10^2" "(:+:) ((:-:) ((:+:) ((:^:) x 2)) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
+  testDelab "+x^2 + 12*10^2" "(:+:) ((+:) ((:^:) x 2)) ((:*:) 12 ((:^:) 10 2))"
+  testDelab "+x^2 - 5*x + 12*10^2" "(:+:) ((:-:) ((+:) ((:^:) x 2)) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
 
   testDelab
     "x * y * z :if: cond x y z :else: m o + n o"
@@ -143,6 +155,11 @@ surfaceTest = TestSuite "SurfaceTest" do
   -- testDelab
   --   "if: cond x y :then: if: cond y z :then: z :else: y :else: z"
   --   "(if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z)"
+
+  testDelab "[5]! + 6" "(:+:) (([:]!) 5) 6"
+  testDelab "[5]!" "([:]!) 5"
+  testDelab "[5 + 7]! * 2" "(:*:) (([:]!) ((:+:) 5 7)) 2"
+  testEquiv "f [5 + 7]! + 4" "f ([5+7]!) + 4"
 
   -- testDelab "~n z" "(~:) n z"
   -- testDelab "n ~z" "n ((~:) z)"

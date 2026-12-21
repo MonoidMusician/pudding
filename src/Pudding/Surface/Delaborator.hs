@@ -336,8 +336,8 @@ printCST = dbgPrec \case
   CLet _ _ -> error "Unsupported CLet"
 
   CSentence parts -> parens $ spaced $ parts <&> \case
-    SOp op -> pretty op
-    SBracketed qual stuff -> error "stuff"
+    SOperator op -> pretty op
+    SBracketed qual stuff -> error $ show stuff
     SImplicits args -> wrap "@{" "}" $ commas $
       args <&> \case
         (Nothing, e) -> printCST e

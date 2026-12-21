@@ -1,2 +1,6 @@
 CSentence
-  ( Subexpr ( CNum "4" ) :| [ SOp ( PlainOp [] "-" ), Subexpr ( CNum "6" ) ] )
+  ( Subexpr
+    ( CNum "4" )
+    :|
+    [ SOperator ( PlainOp [] "-" ), Subexpr ( CNum "6" ) ]
+  )
