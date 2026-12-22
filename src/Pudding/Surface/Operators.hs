@@ -253,18 +253,22 @@ classifyOp pt (L.BracketOp qual names) = do
 
 -- Keep the position of the previous prefix/infix operator in state to
 -- immediately discard nonsensical sequences of fixity.
-checkFixity :: [(Int, Maybe Fixity)] -> StateT (Maybe Int) PrioOpts ()
-checkFixity = traverse_ \(i, fixity) -> do
+checkFixity :: (Int -> Int -> Bool) -> [(Int, Maybe Fixity)] -> StateT (Maybe Int) PrioOpts ()
+checkFixity hasSubexprBtwn = traverse_ \(i, fixity) -> do
   prev <- get
-  case prev of
-    Just j | j == i-1 ->
+  concerning <- case prev of
+    Just j ->
       case fixity of
-        Just Prefix -> pure ()
-        Nothing -> pure ()
+        Just Prefix -> pure False
+        Nothing -> pure False
         -- Cannot have two infix operators in a row, or prefix
         -- followed by postfix, and so on
-        Just Infix -> lift empty
-        Just Postfix -> lift empty
+        Just Infix -> pure True
+        Just Postfix -> pure True
+    _ -> pure False
+  case (concerning, prev) of
+    (True, Just j) | not (hasSubexprBtwn (j+1) i) ->
+      lift empty
     _ -> pure ()
   fixity <$ put (i <$ guard (fixity == Just Prefix || fixity == Just Infix))
 
@@ -723,8 +727,14 @@ phraseologies table sentence = do
   selectedOps <- coerce @(ConvPrio _) @(PrioOpts _) do
     for bareOps \(i, op, name) ->
       classifyOp table op <&> \fixity -> (i, (name,) <$> fixity)
-  Just (-1) & evalStateT do
-    checkFixity $ fmap (second (fmap snd)) selectedOps
+  Nothing & evalStateT do
+    let
+      isSubexpr = \case
+        Subexpr _ -> True
+        _ -> False
+      hasSubexprBtwn i j = [i..(j-1)] & any \k ->
+        isSubexpr $ sentence Vector.! k
+    checkFixity hasSubexprBtwn $ [(-1, Just Prefix)] <> fmap (second (fmap snd)) selectedOps <> [(length sentence, Just Postfix)]
   let ignored = IntSet.fromList [ i | (i, Nothing) <- selectedOps ]
   chosenPhraseTree <- makeAndChoosePhrases table $ Maybe.mapMaybe sequence selectedOps
   pure $ reassemble table sentence ignored chosenPhraseTree
@@ -770,6 +780,9 @@ reassemble table sentence ignored chosenPhraseTree =
       error $ "Did not consume full sentence (" <> show i <> " out of " <> show (length sentence) <> ") with phrase " <> show chosenPhraseTree <> " producing " <> show result
     pure result
   where
+  -- Precedence already tighter than function application
+  narrowPrec phr = Solver.lattice (precApp table) (phrPrec phr) == PosetLE
+
   -- Grab the name of the operator to start the sentence.
   startAppTree :: Phrased -> [PartOfSpeech CST] -> CST
   startAppTree phr = cSentence . (Subexpr (CVar (Just $ phrName phr) L.PlainVar) :|)
@@ -825,7 +838,7 @@ reassemble table sentence ignored chosenPhraseTree =
         | IntSet.member i ignored -> adv *> do
             -- `cSentence` handles this case exactly
             let expr = cSentence $ SBracketed qual components :| []
-            (Subexpr expr :) <$> scan phr
+            mayAddArgsBelow phr (Subexpr expr)
         -- operator belongs to this phrase: grab its bracketed arguments
         | Just i == nextOp -> adv *> do
             (toList (Subexpr <$> components) <>) <$> scan phr
@@ -845,19 +858,33 @@ reassemble table sentence ignored chosenPhraseTree =
         | belongsToChild -> do
             child <- assemble nextChild
             (Subexpr child :) <$> scan phr
-        -- precedence is already above function application
-        | Solver.lattice (precApp table) (phrPrec phr) == PosetLE ->
-            adv *> do (expr :) <$> scan phr
-        -- all ours: parse it as function application
         | otherwise -> adv *> do
-            args <- consumeArgsBelow phr
-            let
-              applied = case args of
-                [] -> expr
-                _ -> Subexpr (cSentence (expr :| args))
-            (applied :) <$> scan phr
+            -- all ours: parse it as function application as long as
+            -- precedence is not already tighter than function application
+            mayAddArgsBelow phr expr
       -- all done!
       Nothing -> pure []
+
+  mayAddArgsBelow phr expr = do
+    (i, _) <- get
+    if narrowPrec phr
+      -- precedence is already tighter than function application
+      then
+        if isNothing (IntSet.lookupGE i (phrLocations phr))
+        && isNothing (IntMap.lookupGE i (phrChildren phr))
+          -- phrase is totally completed
+          then pure [expr]
+          -- keep going (postfix)
+          -- FIXME: high precedence operator phrases
+          else (expr :) <$> scan phr
+      -- all ours: parse it as function application
+      else do
+        args <- consumeArgsBelow phr
+        let
+          applied = case args of
+            [] -> expr
+            _ -> Subexpr (cSentence (expr :| args))
+        (applied :) <$> scan phr
 
   -- Consume function arguments, implicit and explicit.
   consumeArgsBelow :: Phrased -> StateT (Int, IntSet) Identity [PartOfSpeech CST]

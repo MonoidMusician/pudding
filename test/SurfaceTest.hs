@@ -59,14 +59,25 @@ precInfo = (assocOperators, precChains) where
     , ("<[:]>:", AssocR)
     , (":<[:]>", AssocL)
     , (":<[:]>:", AssocR)
+    , ("<[!]>:", AssocR)
+    , (":<[!]>", AssocL)
+    , (":<[!]>:", AssocR)
     ]
 
   precChains = PrecChain
     [ PrecEqual [":if:else:", "if:then:else:"]
-    , PrecEqual ["+", "-"]
-    , PrecEqual ["+:", "-:"]
-    , PrecEqual ["*", "/"]
-    , PrecEqual ["^"]
+    , PrecSimilar
+      [ PrecChain
+        [ PrecEqual ["+", "-"]
+        , PrecEqual ["+:", "-:"]
+        , PrecEqual ["*", "/"]
+        , PrecEqual ["^"]
+        ]
+      , PrecChain
+        [ PrecEqual ["<[:]>:", ":<[:]>", "<[!]>:", ":<[!]>"]
+        , PrecEqual [":<[:]>:", ":<[!]>:"]
+        ]
+      ]
     , PrecEqual [" "]
     , PrecSimilar ["~:", ":!"]
     ]
@@ -134,14 +145,25 @@ surfaceTest = TestSuite "SurfaceTest" do
   testDelab "x + y - z" "(:-:) ((:+:) x y) z"
   testDelab "x + - y" "(:+:) x ((-:) y)"
   testEquiv "x + - y" "x + (-y)"
+  -- Implicits
+  testDelab "x * @{T} y + @{R} z" "((:+:) @{R} ((:*:) @{T} x y) z)"
+  testDelab "x + @{M} y - @{N} z" "((:-:) @{N} ((:+:) @{M} x y) z)"
+  testDelab "x + @{X} - @{Y} y" "((:+:) @{X} x ((-:) @{Y} y))"
+  -- Implicits do not serve as operands
+  badPhrase "+ @{T}"
+  badPhrase "+ x - @{T}"
+  badPhrase "x + @{T}"
 
   testDelab "+x^2" "(+:) ((:^:) x 2)"
   testDelab "-x^2^2" "(-:) ((:^:) x ((:^:) 2 2))"
   testDelab "+x^2 - 5*x" "(:-:) ((+:) ((:^:) x 2)) ((:*:) 5 x)"
   testDelab "+x^2 + 5*x" "(:+:) ((+:) ((:^:) x 2)) ((:*:) 5 x)"
-  testDelab "x^2 - 5*x + 12*10^2" "(:+:) ((:-:) ((:^:) x 2) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
-  testDelab "+x^2 + 12*10^2" "(:+:) ((+:) ((:^:) x 2)) ((:*:) 12 ((:^:) 10 2))"
-  testDelab "+x^2 - 5*x + 12*10^2" "(:+:) ((:-:) ((+:) ((:^:) x 2)) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
+  testDelab "x^2 - 5*x + 12*10^2"
+    "(:+:) ((:-:) ((:^:) x 2) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
+  testDelab "+x^2 + 12*10^2"
+    "(:+:) ((+:) ((:^:) x 2)) ((:*:) 12 ((:^:) 10 2))"
+  testDelab "+x^2 - 5*x + 12*10^2"
+    "(:+:) ((:-:) ((+:) ((:^:) x 2)) ((:*:) 5 x)) ((:*:) 12 ((:^:) 10 2))"
 
   testDelab
     "x * y * z :if: cond x y z :else: m o + n o"
@@ -156,16 +178,48 @@ surfaceTest = TestSuite "SurfaceTest" do
   --   "if: cond x y :then: if: cond y z :then: z :else: y :else: z"
   --   "(if:then:else:) (cond x y) x ((if:then:else:) (cond y z) y z)"
 
+  badPhrase "x :if: y :then: z :else: fail"
+  badPhrase "x if: y :else: z"
+  badPhrase "if: b :else: y"
+
   testDelab "[5]! + 6" "(:+:) (([:]!) 5) 6"
   testDelab "[5]!" "([:]!) 5"
-  testDelab "[5 + 7]! * 2" "(:*:) (([:]!) ((:+:) 5 7)) 2"
-  testEquiv "f [5 + 7]! + 4" "f ([5+7]!) + 4"
+  testDelab "[5 + 7]! h * 2" "(:*:) (([:]!) ((:+:) 5 7) h) 2"
+  testEquiv "f [5 + 7]! y + 4" "f ([5+7]!) y + 4"
+  testDelab
+    "f @{X} [5 + 7]! @{Y} y + @{T} 4"
+    "((:+:) @{T} (f @{X} (([:]!) ((:+:) 5 7)) @{Y} y) 4)"
 
-  -- testDelab "~n z" "(~:) n z"
-  -- testDelab "n ~z" "n ((~:) z)"
+  testDelab "<[x + y]>" "(<[:]>) ((:+:) x y)"
+  testDelab "<[x + y]> q" "(<[:]>:) ((:+:) x y) q"
+  testDelab "p <[x + y]>" "(:<[:]>) p ((:+:) x y)"
+  testDelab "p <[x + y]> q" "(:<[:]>:) p ((:+:) x y) q"
+  testDelab "p <[x + y]> q <[!]> r" "(:<[:]>:) p ((:+:) x y) ((:<[!]>:) q r)"
+  testDelab "p <[x + y]> q <[!]>" "(:<[!]>) ((:<[:]>:) p ((:+:) x y) q)"
+  testDelab "<[!]> p <[x + y]> q" "(<[!]>:) ((:<[:]>:) p ((:+:) x y) q)"
+  testDelab "p <[x + y]> q <[!]> r <[!]>" "(:<[!]>) ((:<[:]>:) p ((:+:) x y) ((:<[!]>:) q r))"
+  testDelab "<[!]> p <[x + y]> q <[!]> r" "(<[!]>:) ((:<[:]>:) p ((:+:) x y) ((:<[!]>:) q r))"
 
-  -- testDelab "cond x ~y z" "cond x ((~:) y) z"
-  -- testDelab "~f m!" "(~:) f ((:!) m)"
+  testDelab
+    "<[!]> @{m} p <[x + y]> @{n} q <[!]> @{o} r"
+    "((<[!]>:) @{m} ((:<[:]>:) @{n} p ((:+:) x y) ((:<[!]>:) @{o} q r)))"
 
-  badPhrase "~w!"
-  badPhrase "if: b :else: y"
+  -- An implicit does not count as an operand
+  badPhrase "<[ @{T} ]>"
+  badPhrase "<[!]> @{T}"
+  badPhrase "@{T} <[!]>"
+
+  -- High precedence prefix operator
+  testDelab "~n z" "(~:) n z"
+  testDelab "n ~z" "n ((~:) z)"
+  testDelab "cond x ~y z" "cond x ((~:) y) z"
+  -- testDelab "cond x ~[y]! z" "cond x ((~:) (([:]!) y)) z" -- FIXME
+  -- testDelab "cond x ~<[y]> z" "cond x ((~:) ((<[:]>) y)) z" -- FIXME
+  -- testDelab "~f m!" "(~:) f ((:!) m)" -- FIXME
+
+  -- FIXME: high precedence operator phrases
+
+  -- Prefix and postfix precedence
+  badPhrase "~w!" -- uncomparable
+  testDelab "+w !" "(+:) ((:!) w)"
+  testDelab "+ ~w" "(+:) ((~:) w)"
